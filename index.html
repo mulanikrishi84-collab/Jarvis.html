@@ -1,222 +1,274 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>J.A.R.V.I.S | AI Assistant</title>
+<script>
+let recognition = null;
+let wakeRecognition = null;
+let clapStream = null;
+let audioContext = null;
 
-<style>
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+let listening = false;
+let activated = false;
+let wakePaused = false;
+let speaking = false;
+
+let clapTimes = [];
+let lastClap = 0;
+let lastUserSentence = "";
+let lastSpokenSentence = "";
+
+// ----------------------------------
+// JARVIS VOICE
+// ----------------------------------
+
+function speak(text, callback) {
+  const response = document.getElementById("response");
+  response.textContent = text;
+
+  lastSpokenSentence = text;
+
+  if (!("speechSynthesis" in window)) {
+    if (callback) callback();
+    return;
+  }
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voices = speechSynthesis.getVoices();
+
+  const british =
+    voices.find(v =>
+      v.lang === "en-GB" &&
+      /Daniel|Oliver|Arthur|Ryan|George/i.test(v.name)
+    ) ||
+    voices.find(v => v.lang === "en-GB");
+
+  if (british) utterance.voice = british;
+
+  utterance.lang = "en-GB";
+  utterance.rate = 0.94;
+  utterance.pitch = 0.88;
+  utterance.volume = 1;
+
+  speaking = true;
+
+  utterance.onend = () => {
+    speaking = false;
+    if (callback) callback();
+  };
+
+  utterance.onerror = () => {
+    speaking = false;
+    if (callback) callback();
+  };
+
+  speechSynthesis.speak(utterance);
 }
 
-body {
-  background: #050b14;
-  color: #dffaff;
-  font-family: Arial, sans-serif;
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  overflow: hidden;
+function testVoice() {
+  speak("Good evening, boss. All systems are operational. How may I assist you?");
 }
 
-.container {
-  width: 90%;
-  max-width: 900px;
-  text-align: center;
+// ----------------------------------
+// CHAT DISPLAY
+// ----------------------------------
+
+function addMessage(sender, text, type) {
+  const log = document.getElementById("chatLog");
+  const div = document.createElement("div");
+
+  div.className = "message " + type;
+  div.textContent = sender + ": " + text;
+
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
 }
 
-h1 {
-  font-size: 48px;
-  letter-spacing: 12px;
-  color: #53eaff;
-  text-shadow: 0 0 25px #00bfff;
-}
+// ----------------------------------
+// AUTOMATIC WAKE WORD
+// ----------------------------------
 
-.subtitle {
-  color: #7799aa;
-  margin-top: 12px;
-  letter-spacing: 4px;
-  font-size: 12px;
-}
+function stopWakeWord() {
+  wakePaused = true;
 
-.reactor {
-  width: 220px;
-  height: 220px;
-  border: 3px solid #00d9ff;
-  border-radius: 50%;
-  margin: 55px auto 30px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-shadow:
-    0 0 25px #00cfff,
-    inset 0 0 35px #007bff;
-  animation: pulse 2s infinite;
-}
-
-.core {
-  width: 110px;
-  height: 110px;
-  border-radius: 50%;
-  background: radial-gradient(#ffffff, #00d9ff, #0066ff);
-  box-shadow: 0 0 50px #00d9ff;
-}
-
-@keyframes pulse {
-  50% {
-    transform: scale(1.06);
-    box-shadow: 0 0 60px #00d9ff;
+  if (wakeRecognition) {
+    try {
+      wakeRecognition.stop();
+    } catch (e) {}
   }
 }
 
-#status {
-  color: #00d9ff;
-  margin: 20px;
-  letter-spacing: 2px;
+function startWakeWord() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition || !clapStream ||
+      wakePaused || activated || speaking) {
+    return;
+  }
+
+  if (!wakeRecognition) {
+    wakeRecognition = new SpeechRecognition();
+
+    wakeRecognition.lang = "en-GB";
+    wakeRecognition.continuous = true;
+    wakeRecognition.interimResults = true;
+
+    wakeRecognition.onresult = event => {
+      if (activated || speaking) return;
+
+      for (let i = event.resultIndex;
+           i < event.results.length; i++) {
+
+        const words =
+          event.results[i][0].transcript.toLowerCase();
+
+        if (
+          words.includes("hello jarvis") ||
+          words.includes("hey jarvis")
+        ) {
+          activateJarvis();
+          return;
+        }
+      }
+    };
+
+    wakeRecognition.onend = () => {
+      if (!wakePaused && !activated && !speaking && clapStream) {
+        setTimeout(() => {
+          try {
+            wakeRecognition.start();
+          } catch (e) {}
+        }, 700);
+      }
+    };
+
+    wakeRecognition.onerror = event => {
+      if (event.error === "not-allowed") {
+        document.getElementById("micStatus").textContent =
+          "Speech recognition permission unavailable.";
+      }
+    };
+  }
+
+  wakePaused = false;
+
+  try {
+    wakeRecognition.start();
+  } catch (e) {}
 }
 
-button {
-  padding: 13px 28px;
-  border: 1px solid #00d9ff;
-  background: transparent;
-  color: #00d9ff;
-  cursor: pointer;
-  border-radius: 5px;
-  margin: 8px;
-}
+// ----------------------------------
+// JARVIS ACTIVATION
+// ----------------------------------
 
-button:hover {
-  background: #00d9ff;
-  color: #050b14;
-  box-shadow: 0 0 20px #00d9ff;
-}
-
-#output {
-  margin: 25px auto;
-  color: #b6eaff;
-  min-height: 30px;
-}
-</style>
-</head>
-
-<body>
-
-<div class="container">
-
-  <h1>J.A.R.V.I.S</h1>
-  <p class="subtitle">JUST A RATHER VERY INTELLIGENT SYSTEM</p>
-
-  <div class="reactor">
-    <div class="core"></div>
-  </div>
-
-  <h3 id="status">INITIALISING SYSTEM...</h3>
-
-  <p id="output">Awaiting your command, boss.</p>
-
-  <button onclick="enableJarvis()">ACTIVATE MICROPHONE</button>
-  <button onclick="speak('All systems are operational, boss.')">
-    TEST VOICE
-  </button>
-
-</div>
-
-<script>
-let microphoneStream;
-let activated = false;
-let clapTimes = [];
-
-function speak(message) {
-  speechSynthesis.cancel();
-
-  const voice = new SpeechSynthesisUtterance(message);
-  voice.lang = "en-GB";
-  voice.rate = 0.92;
-  voice.pitch = 0.85;
-
-  const voices = speechSynthesis.getVoices();
-  const british = voices.find(v => v.lang === "en-GB");
-
-  if (british) voice.voice = british;
-
-  speechSynthesis.speak(voice);
-}
-
-function activate() {
-  if (activated) return;
+function activateJarvis() {
+  if (activated || speaking) return;
 
   activated = true;
-  document.getElementById("status").innerText =
+
+  stopWakeWord();
+
+  document.getElementById("status").textContent =
     "JARVIS ACTIVATED";
 
-  document.getElementById("output").innerText =
-    "Listening for your command...";
+  document.getElementById("wakeText").textContent =
+    "JARVIS IS AWAKE";
 
-  speak("Yes, boss?");
-
-  setTimeout(() => {
-    listenCommand();
-  }, 1200);
+  speak("Yes, boss?", () => {
+    startListening();
+  });
 }
 
-async function enableJarvis() {
+// ----------------------------------
+// AUTOMATIC MICROPHONE PERMISSION
+// ----------------------------------
+
+async function initialiseMicrophone() {
   try {
-    microphoneStream =
+    clapStream =
       await navigator.mediaDevices.getUserMedia({
-        audio: true
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        }
       });
 
-    document.getElementById("status").innerText =
-      "SYSTEM ONLINE - LISTENING";
+    audioContext =
+      new (window.AudioContext ||
+           window.webkitAudioContext)();
+
+    if (audioContext.state === "suspended") {
+      await audioContext.resume();
+    }
 
     startClapDetection();
     startWakeWord();
 
+    document.getElementById("micStatus").textContent =
+      "Microphone: Active";
+
+    document.getElementById("wakeText").textContent =
+      'Say "Hello JARVIS" or clap twice';
+
+    document.getElementById("status").textContent =
+      "SYSTEM READY";
+
   } catch (error) {
-    document.getElementById("status").innerText =
-      "MICROPHONE ACCESS DENIED";
+    document.getElementById("micStatus").textContent =
+      "Microphone permission required.";
+
+    document.getElementById("wakeText").textContent =
+      "Please allow microphone access.";
+
+    speak("Boss, I need microphone permission to activate hands-free mode.");
   }
 }
 
+// ----------------------------------
+// DOUBLE CLAP DETECTION
+// ----------------------------------
+
 function startClapDetection() {
-  const audioContext = new AudioContext();
   const source =
-    audioContext.createMediaStreamSource(microphoneStream);
+    audioContext.createMediaStreamSource(clapStream);
 
   const analyser = audioContext.createAnalyser();
+
   analyser.fftSize = 512;
   source.connect(analyser);
 
   const data = new Uint8Array(analyser.fftSize);
 
   function detect() {
+    if (!clapStream || !clapStream.active) return;
+
     analyser.getByteTimeDomainData(data);
 
-    let energy = 0;
+    let sum = 0;
 
-    for (let sample of data) {
-      let value = (sample - 128) / 128;
-      energy += value * value;
+    for (let i = 0; i < data.length; i++) {
+      const sample = (data[i] - 128) / 128;
+      sum += sample * sample;
     }
 
-    let volume = Math.sqrt(energy / data.length);
-    let now = Date.now();
+    const volume = Math.sqrt(sum / data.length);
+    const now = Date.now();
 
-    if (volume > 0.20) {
+    // Adjust this threshold if claps are not detected.
+    if (volume > 0.24 && now - lastClap > 250) {
+
+      lastClap = now;
       clapTimes.push(now);
 
       clapTimes = clapTimes.filter(
-        time => now - time < 900
+        time => now - time < 950
       );
 
       if (clapTimes.length >= 2) {
         clapTimes = [];
-        activate();
+        activateJarvis();
       }
     }
 
@@ -226,82 +278,345 @@ function startClapDetection() {
   detect();
 }
 
-function startWakeWord() {
-  const Recognition =
+// ----------------------------------
+// VOICE COMMAND LISTENING
+// ----------------------------------
+
+function startListening() {
+  const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
 
-  if (!Recognition) return;
-
-  const recognition = new Recognition();
-  recognition.lang = "en-GB";
-  recognition.continuous = true;
-  recognition.interimResults = true;
-
-  recognition.onresult = event => {
-    let text =
-      event.results[event.results.length - 1][0]
-      .transcript.toLowerCase();
-
-    if (text.includes("hello jarvis")) {
-      activate();
-    }
-  };
-
-  recognition.onend = () => {
-    if (!activated) {
-      try { recognition.start(); } catch(e) {}
-    }
-  };
-
-  recognition.start();
-}
-
-function listenCommand() {
-  const Recognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-  if (!Recognition) return;
-
-  const recognition = new Recognition();
-  recognition.lang = "en-GB";
-
-  recognition.onresult = event => {
-    let command =
-      event.results[0][0].transcript.toLowerCase();
-
-    document.getElementById("output").innerText =
-      "You said: " + command;
-
-    if (command.includes("youtube")) {
-      window.open("https://youtube.com", "_blank");
-      speak("Opening YouTube, boss.");
-    }
-    else if (command.includes("time")) {
-      speak("The time is " +
-        new Date().toLocaleTimeString("en-GB"));
-    }
-    else if (command.includes("hello")) {
-      speak("Hello, boss. How may I assist you?");
-    }
-    else {
-      speak("I heard you, boss. OpenAI integration is required for intelligent answers.");
-    }
-  };
-
-  recognition.onend = () => {
+  if (!SpeechRecognition) {
+    speak("Speech recognition is not supported in this browser, boss.");
     activated = false;
+    wakePaused = false;
+    startWakeWord();
+    return;
+  }
+
+  if (recognition) {
+    try {
+      recognition.stop();
+    } catch (e) {}
+  }
+
+  recognition = new SpeechRecognition();
+
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    listening = true;
+
+    document.getElementById("status").textContent =
+      "LISTENING";
+
+    document.getElementById("micStatus").textContent =
+      "Listening for your command...";
   };
 
-  recognition.start();
+  recognition.onresult = event => {
+    const command =
+      event.results[0][0].transcript.trim();
+
+    addMessage("YOU", command, "user");
+
+    processCommand(command);
+  };
+
+  recognition.onerror = event => {
+    document.getElementById("micStatus").textContent =
+      "Voice error: " + event.error;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    activated = false;
+
+    document.getElementById("status").textContent =
+      "SYSTEM READY";
+
+    setTimeout(() => {
+      wakePaused = false;
+      startWakeWord();
+    }, 1500);
+  };
+
+  try {
+    recognition.start();
+  } catch (e) {
+    activated = false;
+    wakePaused = false;
+    startWakeWord();
+  }
 }
 
-window.speechSynthesis.onvoiceschanged = () => {
-  speechSynthesis.getVoices();
-};
+function stopListening() {
+  if (recognition) recognition.stop();
 
+  listening = false;
+  activated = false;
+
+  document.getElementById("status").textContent =
+    "SYSTEM STANDBY";
+
+  wakePaused = false;
+  startWakeWord();
+}
+
+// ----------------------------------
+// BASIC INTELLIGENCE
+// ----------------------------------
+
+function basicAI(command) {
+  const c = command.toLowerCase().trim();
+
+  if (
+    c.includes("how are you") ||
+    c.includes("how are you doing")
+  ) {
+    return "I am functioning perfectly, boss. Thank you for asking.";
+  }
+
+  if (c.includes("who are you")) {
+    return "I am JARVIS, your personal intelligent assistant. I am here to help you with your work, studies and everyday tasks.";
+  }
+
+  if (c.includes("what can you do")) {
+    return "I can answer basic questions, repeat sentences, open websites, calculate your study time and help you with revision.";
+  }
+
+  if (c.includes("what is your name")) {
+    return "My name is JARVIS. Just A Rather Very Intelligent System.";
+  }
+
+  if (c.includes("who created you")) {
+    return "I was created to assist you, boss. Consider me your personal digital assistant.";
+  }
+
+  if (c.includes("good morning")) {
+    return "Good morning, boss. I hope you are having a productive day.";
+  }
+
+  if (c.includes("good evening")) {
+    return "Good evening, boss. How may I assist you?";
+  }
+
+  if (c.includes("good night")) {
+    return "Good night, boss. Rest well.";
+  }
+
+  if (c.includes("tell me a joke")) {
+    return "Why did the computer go to the doctor? Because it had a virus.";
+  }
+
+  if (c.includes("thank you") || c.includes("thanks")) {
+    return "Always a pleasure, boss.";
+  }
+
+  if (c.includes("your age")) {
+    return "I do not age, boss. I simply get upgraded.";
+  }
+
+  if (c.includes("what is the date") ||
+      c.includes("today's date")) {
+    return "Today is " +
+      new Date().toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+  }
+
+  if (c.includes("what time")) {
+    return "The current time is " +
+      new Date().toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+  }
+
+  return null;
+}
+
+// ----------------------------------
+// COMMAND PROCESSING
+// ----------------------------------
+
+function processCommand(command) {
+  const c = command.toLowerCase().trim();
+
+  lastUserSentence = command;
+
+  // Repeat the user's previous sentence.
+  if (
+    c === "repeat that" ||
+    c === "repeat my sentence" ||
+    c === "repeat the same sentence" ||
+    c === "say that again"
+  ) {
+    speak(lastUserSentence);
+    return;
+  }
+
+  // Repeat a specific sentence.
+  const repeatMatch = command.match(
+    /^repeat(?: after me)?\s*[:,-]?\s*(.+)$/i
+  );
+
+  if (repeatMatch) {
+    speak(repeatMatch[1]);
+    return;
+  }
+
+  // Copy a sentence when asked.
+  const copyMatch = command.match(
+    /^copy(?: this sentence| this)?\s*[:,-]?\s*(.+)$/i
+  );
+
+  if (copyMatch) {
+    navigator.clipboard.writeText(copyMatch[1])
+      .then(() => speak("Copied to your clipboard, boss."))
+      .catch(() => speak("I could not access your clipboard, boss."));
+    return;
+  }
+
+  // Open websites.
+  if (c.includes("youtube")) {
+    speak("Opening YouTube, boss.");
+    openYouTube();
+    return;
+  }
+
+  if (c.includes("classroom")) {
+    speak("Opening Google Classroom, boss.");
+    openClassroom();
+    return;
+  }
+
+  if (c.includes("google")) {
+    speak("Opening Google, boss.");
+    openGoogle();
+    return;
+  }
+
+  // Study commands.
+  if (c.includes("study") || c.includes("question bank")) {
+    speak("Certainly, boss. I can help you plan your study session. Enter your question count in the study intelligence panel.");
+    return;
+  }
+
+  // Basic intelligent responses.
+  const answer = basicAI(command);
+
+  if (answer) {
+    speak(answer);
+    return;
+  }
+
+  speak(
+    "I understand your command, boss. I am still learning how to handle that request. You can ask me basic questions, ask me to repeat sentences, or tell me to open a website."
+  );
+}
+
+// ----------------------------------
+// STUDY TIME CALCULATOR
+// ----------------------------------
+
+function calculateStudy() {
+  const q = Number(document.getElementById("questions").value);
+  const m = Number(document.getElementById("minutes").value);
+
+  if (!Number.isInteger(q) || q < 1 ||
+      !Number.isFinite(m) || m < 1) {
+    alert("Please enter valid question and time values.");
+    return;
+  }
+
+  const total = q * m;
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+
+  const result =
+    `Estimated preparation time: ${hours} hour(s) and ${mins} minutes. ` +
+    `Suggested sessions: ${Math.ceil(q / 5)} sessions of about 5 questions each.`;
+
+  document.getElementById("studyResult").textContent = result;
+  speak(result);
+}
+
+// ----------------------------------
+// QUICK RECALL
+// ----------------------------------
+
+function makeRecall() {
+  const text = document.getElementById("notes").value.trim();
+
+  if (!text) {
+    alert("Please paste your notes first.");
+    return;
+  }
+
+  const sentences = text.match(/[^.!?]+[.!?]?/g) || [text];
+
+  const important = sentences
+    .map(s => s.trim())
+    .filter(s => s.length > 20)
+    .slice(0, 5);
+
+  const result = important.join(" • ");
+
+  document.getElementById("recallResult").textContent =
+    result || text.slice(0, 400);
+
+  speak("Your quick recall summary is ready, boss.");
+}
+
+// ----------------------------------
+// QUICK LINKS
+// ----------------------------------
+
+function openYouTube() {
+  window.open("https://www.youtube.com", "_blank");
+}
+
+function openGoogle() {
+  window.open("https://www.google.com", "_blank");
+}
+
+function openClassroom() {
+  window.open("https://classroom.google.com", "_blank");
+}
+
+function classroomInfo() {
+  speak("Boss, Google Classroom requires a separate secure integration.");
+  alert("Google Classroom integration will be added in a future upgrade.");
+}
+
+// ----------------------------------
+// CHAT
+// ----------------------------------
+
+function sendCommand() {
+  const input = document.getElementById("command");
+  const command = input.value.trim();
+
+  if (!command) return;
+
+  addMessage("YOU", command, "user");
+  input.value = "";
+
+  processCommand(command);
+}
+
+// ----------------------------------
+// START JARVIS AUTOMATICALLY
+// ----------------------------------
+
+window.addEventListener("load", () => {
+  initialiseMicrophone();
+});
 </script>
-</body>
-</html>
 
