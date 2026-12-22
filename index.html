@@ -1,28 +1,344 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. | Personal Assistant</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #050b18;
+    color: #d9f4ff;
+    font-family: Arial, sans-serif;
+    min-height: 100vh;
+    padding: 25px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    border-bottom: 1px solid #164d72;
+    padding-bottom: 18px;
+}
+
+.logo {
+    color: #36d9ff;
+    letter-spacing: 5px;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.status {
+    color: #42e6b5;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.hero {
+    text-align: center;
+    padding: 45px 10px 30px;
+}
+
+.hero h1 {
+    font-size: clamp(32px, 6vw, 55px);
+    letter-spacing: 8px;
+    color: #49dfff;
+    text-shadow: 0 0 20px #008cff;
+}
+
+.hero p {
+    color: #8baec4;
+    margin-top: 12px;
+    letter-spacing: 3px;
+}
+
+.reactor {
+    width: 190px;
+    height: 190px;
+    border: 3px solid #16c9ff;
+    border-radius: 50%;
+    margin: 35px auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 0 20px #008cff, inset 0 0 25px #008cff;
+    animation: pulse 2s infinite;
+}
+
+.reactor-inner {
+    width: 115px;
+    height: 115px;
+    border: 3px solid #7ceaff;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #5eeaff;
+    font-size: 32px;
+    font-weight: bold;
+    background: #0b2340;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.05); opacity: .7; }
+}
+
+.container {
+    max-width: 1050px;
+    margin: auto;
+}
+
+.panel {
+    background: linear-gradient(145deg, #0c1a2c, #081322);
+    border: 1px solid #164d72;
+    border-radius: 12px;
+    padding: 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 0 15px rgba(0, 153, 255, .08);
+}
+
+.panel h2 {
+    color: #42dfff;
+    font-size: 18px;
+    margin-bottom: 17px;
+    letter-spacing: 2px;
+}
+
+.wake-text {
+    color: #7ceaff;
+    text-align: center;
+    font-size: 15px;
+    margin: 15px 0;
+}
+
+.mic-status {
+    text-align: center;
+    color: #8baec4;
+    font-size: 13px;
+    margin-bottom: 15px;
+}
+
+.response {
+    min-height: 55px;
+    padding: 15px;
+    background: #06101e;
+    border-left: 3px solid #25cfff;
+    border-radius: 5px;
+    color: #dffaff;
+    line-height: 1.6;
+    margin-bottom: 15px;
+}
+
+button {
+    background: #092b46;
+    color: #57dcff;
+    border: 1px solid #1689bd;
+    padding: 11px 17px;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+    transition: .2s;
+}
+
+button:hover {
+    background: #105078;
+    box-shadow: 0 0 12px #087db4;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 12px;
+    background: #06101e;
+    color: white;
+    border: 1px solid #24516d;
+    border-radius: 6px;
+    margin: 8px 0;
+    outline: none;
+    font-family: inherit;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 18px;
+}
+
+.result {
+    color: #a5eaff;
+    line-height: 1.7;
+    margin-top: 12px;
+}
+
+.chat-log {
+    height: 180px;
+    overflow-y: auto;
+    background: #06101e;
+    padding: 12px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+}
+
+.message {
+    padding: 8px;
+    margin: 5px 0;
+    border-bottom: 1px solid #183a52;
+    line-height: 1.5;
+}
+
+.user { color: #72dfff; }
+.jarvis { color: #69e9b6; }
+
+footer {
+    text-align: center;
+    color: #52758c;
+    font-size: 12px;
+    padding: 25px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">J.A.R.V.I.S.</div>
+    <div class="status" id="status">INITIALISING SYSTEM...</div>
+</header>
+
+<main class="container">
+
+<section class="hero">
+    <h1>JARVIS</h1>
+    <p>JUST A RATHER VERY INTELLIGENT SYSTEM</p>
+
+    <div class="reactor">
+        <div class="reactor-inner">J</div>
+    </div>
+
+    <p>YOUR PERSONAL DIGITAL ASSISTANT</p>
+</section>
+
+<section class="panel">
+    <h2>VOICE COMMAND SYSTEM</h2>
+
+    <div class="wake-text" id="wakeText">
+        Initialising voice activation...
+    </div>
+
+    <div class="mic-status" id="micStatus">
+        Waiting for microphone permission...
+    </div>
+
+    <div class="response" id="response">
+        Good evening, boss. JARVIS is standing by.
+    </div>
+
+    <button onclick="testVoice()">Test Voice</button>
+    <button onclick="startListeningManually()">Speak Command</button>
+    <button onclick="stopListening()">Stop Listening</button>
+    <button onclick="initialiseMicrophone()">Reconnect Microphone</button>
+</section>
+
+<div class="grid">
+
+<section class="panel">
+    <h2>STUDY INTELLIGENCE</h2>
+
+    <label>Number of questions</label>
+    <input type="number" id="questions" placeholder="Enter question count">
+
+    <label>Minutes required per question</label>
+    <input type="number" id="minutes" placeholder="Enter minutes">
+
+    <button onclick="calculateStudy()">Calculate Study Time</button>
+
+    <div class="result" id="studyResult"></div>
+</section>
+
+<section class="panel">
+    <h2>QUICK RECALL</h2>
+
+    <p style="color:#8baec4; font-size:13px;">
+        Paste your notes to extract important sentences.
+    </p>
+
+    <textarea id="notes" placeholder="Paste your study notes here..."></textarea>
+
+    <button onclick="makeRecall()">Generate Quick Recall</button>
+
+    <div class="result" id="recallResult"></div>
+</section>
+
+<section class="panel">
+    <h2>QUICK ACCESS</h2>
+
+    <p style="color:#8baec4; margin-bottom:12px;">
+        Access your frequently used websites.
+    </p>
+
+    <button onclick="openYouTube()">YouTube</button>
+    <button onclick="openGoogle()">Google</button>
+    <button onclick="openClassroom()">Google Classroom</button>
+
+    <button onclick="classroomInfo()">Classroom Information</button>
+</section>
+
+<section class="panel">
+    <h2>COMMUNICATION TERMINAL</h2>
+
+    <div class="chat-log" id="chatLog">
+        <div class="message jarvis">
+            JARVIS: Systems online. How may I assist you, boss?
+        </div>
+    </div>
+
+    <input type="text" id="command"
+           placeholder="Type a command..."
+           onkeydown="if(event.key === 'Enter') sendCommand()">
+
+    <button onclick="sendCommand()">Send Command</button>
+</section>
+
+</div>
+</main>
+
+<footer>
+    J.A.R.V.I.S. PERSONAL ASSISTANT | SYSTEM ONLINE
+</footer>
+
 <script>
 let recognition = null;
 let wakeRecognition = null;
 let clapStream = null;
 let audioContext = null;
-
 let activated = false;
 let wakePaused = false;
 let speaking = false;
-
 let clapTimes = [];
 let lastClap = 0;
 let lastUserSentence = "";
-let lastSpokenSentence = "";
 
-// ----------------------------------
-// VOICE
-// ----------------------------------
+// VOICE OUTPUT
 
 function speak(message, callback) {
-    const response = document.getElementById("response");
-    if (response) response.textContent = message;
+    document.getElementById("response").textContent = message;
 
-    lastSpokenSentence = message;
+    addMessage("JARVIS", message, "jarvis");
 
     if (!("speechSynthesis" in window)) {
         if (callback) callback();
@@ -31,20 +347,19 @@ function speak(message, callback) {
 
     speechSynthesis.cancel();
 
-    const utterance = new SpeechSynthesisUtterance(message);
-    const voices = speechSynthesis.getVoices();
+    let utterance = new SpeechSynthesisUtterance(message);
+    let voices = speechSynthesis.getVoices();
 
-    const britishVoice =
+    let british =
         voices.find(v => v.lang === "en-GB" &&
-            /Daniel|Oliver|Arthur|Ryan|George/i.test(v.name)) ||
+        /Daniel|Oliver|Arthur|Ryan|George/i.test(v.name)) ||
         voices.find(v => v.lang === "en-GB");
 
-    if (britishVoice) utterance.voice = britishVoice;
+    if (british) utterance.voice = british;
 
     utterance.lang = "en-GB";
     utterance.rate = 0.94;
     utterance.pitch = 0.88;
-    utterance.volume = 1;
 
     speaking = true;
 
@@ -65,15 +380,12 @@ function testVoice() {
     speak("Good evening, boss. All systems are operational. How may I assist you?");
 }
 
-// ----------------------------------
-// CHAT DISPLAY
-// ----------------------------------
+// CHAT
 
 function addMessage(sender, message, type) {
     const log = document.getElementById("chatLog");
-    if (!log) return;
-
     const div = document.createElement("div");
+
     div.className = "message " + type;
     div.textContent = sender + ": " + message;
 
@@ -81,9 +393,58 @@ function addMessage(sender, message, type) {
     log.scrollTop = log.scrollHeight;
 }
 
-// ----------------------------------
+// MICROPHONE
+
+async function initialiseMicrophone() {
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+        document.getElementById("micStatus").textContent =
+            "Use HTTPS or localhost for microphone access.";
+        return;
+    }
+
+    try {
+        clapStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+            }
+        });
+
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
+
+        audioContext = new AudioContextClass();
+
+        if (audioContext.state === "suspended") {
+            await audioContext.resume();
+        }
+
+        startClapDetection();
+        startWakeWord();
+
+        document.getElementById("micStatus").textContent =
+            "Microphone: Active";
+
+        document.getElementById("wakeText").textContent =
+            'Say "Hello JARVIS" or clap twice';
+
+        document.getElementById("status").textContent =
+            "SYSTEM READY";
+
+    } catch (error) {
+        console.error(error);
+
+        document.getElementById("micStatus").textContent =
+            "Microphone permission denied or unavailable.";
+
+        document.getElementById("wakeText").textContent =
+            "Allow microphone access and reconnect.";
+    }
+}
+
 // WAKE WORD
-// ----------------------------------
 
 function stopWakeWord() {
     wakePaused = true;
@@ -113,7 +474,7 @@ function startWakeWord() {
             if (activated || speaking) return;
 
             for (let i = event.resultIndex; i < event.results.length; i++) {
-                const words = event.results[i][0].transcript.toLowerCase();
+                let words = event.results[i][0].transcript.toLowerCase();
 
                 if (words.includes("hello jarvis") ||
                     words.includes("hey jarvis")) {
@@ -134,10 +495,7 @@ function startWakeWord() {
         };
 
         wakeRecognition.onerror = event => {
-            if (event.error === "not-allowed") {
-                const status = document.getElementById("micStatus");
-                if (status) status.textContent = "Microphone permission unavailable.";
-            }
+            console.log("Wake recognition:", event.error);
         };
     }
 
@@ -148,9 +506,7 @@ function startWakeWord() {
     } catch (e) {}
 }
 
-// ----------------------------------
 // ACTIVATION
-// ----------------------------------
 
 function activateJarvis() {
     if (activated || speaking) return;
@@ -158,74 +514,16 @@ function activateJarvis() {
     activated = true;
     stopWakeWord();
 
-    const status = document.getElementById("status");
-    const wakeText = document.getElementById("wakeText");
+    document.getElementById("status").textContent =
+        "JARVIS ACTIVATED";
 
-    if (status) status.textContent = "JARVIS ACTIVATED";
-    if (wakeText) wakeText.textContent = "JARVIS IS AWAKE";
+    document.getElementById("wakeText").textContent =
+        "JARVIS IS AWAKE";
 
     speak("Yes, boss?", () => startListening());
 }
 
-// ----------------------------------
-// MICROPHONE
-// ----------------------------------
-
-async function initialiseMicrophone() {
-    if (!navigator.mediaDevices ||
-        !navigator.mediaDevices.getUserMedia) {
-        const status = document.getElementById("micStatus");
-        if (status) status.textContent = "Use HTTPS or localhost for microphone access.";
-        return;
-    }
-
-    try {
-        clapStream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-                echoCancellation: false,
-                noiseSuppression: false,
-                autoGainControl: false
-            }
-        });
-
-        const AudioContextClass =
-            window.AudioContext || window.webkitAudioContext;
-
-        if (!AudioContextClass) {
-            throw new Error("Audio processing is not supported.");
-        }
-
-        audioContext = new AudioContextClass();
-
-        if (audioContext.state === "suspended") {
-            await audioContext.resume();
-        }
-
-        startClapDetection();
-        startWakeWord();
-
-        const micStatus = document.getElementById("micStatus");
-        const wakeText = document.getElementById("wakeText");
-        const status = document.getElementById("status");
-
-        if (micStatus) micStatus.textContent = "Microphone: Active";
-        if (wakeText) wakeText.textContent = 'Say "Hello JARVIS" or clap twice';
-        if (status) status.textContent = "SYSTEM READY";
-
-    } catch (error) {
-        const micStatus = document.getElementById("micStatus");
-        const wakeText = document.getElementById("wakeText");
-
-        if (micStatus) micStatus.textContent = "Microphone permission required.";
-        if (wakeText) wakeText.textContent = "Please allow microphone access.";
-
-        console.error("Microphone error:", error);
-    }
-}
-
-// ----------------------------------
-// DOUBLE CLAP DETECTION
-// ----------------------------------
+// DOUBLE CLAP
 
 function startClapDetection() {
     const source = audioContext.createMediaStreamSource(clapStream);
@@ -244,18 +542,18 @@ function startClapDetection() {
         let sum = 0;
 
         for (let i = 0; i < data.length; i++) {
-            const sample = (data[i] - 128) / 128;
+            let sample = (data[i] - 128) / 128;
             sum += sample * sample;
         }
 
-        const volume = Math.sqrt(sum / data.length);
-        const now = Date.now();
+        let volume = Math.sqrt(sum / data.length);
+        let now = Date.now();
 
         if (volume > 0.24 && now - lastClap > 250) {
             lastClap = now;
             clapTimes.push(now);
 
-            clapTimes = clapTimes.filter(time => now - time < 950);
+            clapTimes = clapTimes.filter(t => now - t < 950);
 
             if (clapTimes.length >= 2) {
                 clapTimes = [];
@@ -269,9 +567,7 @@ function startClapDetection() {
     detect();
 }
 
-// ----------------------------------
 // COMMAND LISTENING
-// ----------------------------------
 
 function startListening() {
     const SpeechRecognition =
@@ -292,16 +588,15 @@ function startListening() {
     }
 
     recognition = new SpeechRecognition();
+
     recognition.lang = "en-IN";
     recognition.continuous = false;
     recognition.interimResults = false;
 
     recognition.onstart = () => {
-        const status = document.getElementById("status");
-        const micStatus = document.getElementById("micStatus");
-
-        if (status) status.textContent = "LISTENING";
-        if (micStatus) micStatus.textContent = "Listening for your command...";
+        document.getElementById("status").textContent = "LISTENING";
+        document.getElementById("micStatus").textContent =
+            "Listening for your command...";
     };
 
     recognition.onresult = event => {
@@ -312,15 +607,14 @@ function startListening() {
     };
 
     recognition.onerror = event => {
-        const micStatus = document.getElementById("micStatus");
-        if (micStatus) micStatus.textContent = "Voice error: " + event.error;
+        document.getElementById("micStatus").textContent =
+            "Voice error: " + event.error;
     };
 
     recognition.onend = () => {
         activated = false;
 
-        const status = document.getElementById("status");
-        if (status) status.textContent = "SYSTEM READY";
+        document.getElementById("status").textContent = "SYSTEM READY";
 
         setTimeout(() => {
             wakePaused = false;
@@ -337,6 +631,10 @@ function startListening() {
     }
 }
 
+function startListeningManually() {
+    activateJarvis();
+}
+
 function stopListening() {
     if (recognition) {
         try {
@@ -346,90 +644,68 @@ function stopListening() {
 
     activated = false;
 
-    const status = document.getElementById("status");
-    if (status) status.textContent = "SYSTEM STANDBY";
+    document.getElementById("status").textContent = "SYSTEM STANDBY";
 
     wakePaused = false;
     startWakeWord();
 }
 
-// ----------------------------------
-// BASIC RESPONSES
-// ----------------------------------
+// BASIC INTELLIGENCE
 
 function basicAI(command) {
-    const c = command.toLowerCase().trim();
+    const c = command.toLowerCase();
 
-    if (c.includes("how are you")) {
+    if (c.includes("how are you"))
         return "I am functioning perfectly, boss. Thank you for asking.";
-    }
 
-    if (c.includes("who are you")) {
-        return "I am JARVIS, your personal digital assistant. I am here to help you.";
-    }
+    if (c.includes("who are you"))
+        return "I am JARVIS, your personal digital assistant.";
 
-    if (c.includes("what can you do")) {
+    if (c.includes("what can you do"))
         return "I can answer basic questions, repeat sentences, open websites and help with study planning.";
-    }
 
-    if (c.includes("what is your name")) {
+    if (c.includes("what is your name"))
         return "My name is JARVIS. Just A Rather Very Intelligent System.";
-    }
 
-    if (c.includes("who created you")) {
+    if (c.includes("who created you"))
         return "I was created to assist you, boss.";
-    }
 
-    if (c.includes("good morning")) {
+    if (c.includes("good morning"))
         return "Good morning, boss. Have a productive day.";
-    }
 
-    if (c.includes("good evening")) {
+    if (c.includes("good evening"))
         return "Good evening, boss. How may I assist you?";
-    }
 
-    if (c.includes("good night")) {
+    if (c.includes("good night"))
         return "Good night, boss. Rest well.";
-    }
 
-    if (c.includes("tell me a joke")) {
+    if (c.includes("tell me a joke"))
         return "Why did the computer go to the doctor? Because it had a virus.";
-    }
 
-    if (c.includes("thank you") || c.includes("thanks")) {
+    if (c.includes("thank you") || c.includes("thanks"))
         return "Always a pleasure, boss.";
-    }
 
-    if (c.includes("your age")) {
+    if (c.includes("your age"))
         return "I do not age, boss. I simply get upgraded.";
-    }
 
-    if (c.includes("what is the date") || c.includes("today's date")) {
+    if (c.includes("what is the date") || c.includes("today's date"))
         return "Today is " + new Date().toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "long",
-            year: "numeric"
+            day: "numeric", month: "long", year: "numeric"
         });
-    }
 
-    if (c.includes("what time")) {
+    if (c.includes("what time"))
         return "The current time is " + new Date().toLocaleTimeString("en-IN", {
-            hour: "2-digit",
-            minute: "2-digit"
+            hour: "2-digit", minute: "2-digit"
         });
-    }
 
     return null;
 }
 
-// ----------------------------------
-// COMMAND PROCESSING
-// ----------------------------------
+// PROCESS COMMANDS
 
 function processCommand(command) {
     const c = command.toLowerCase().trim();
 
-    // Repeat the previous sentence, not the current command.
     if (
         c === "repeat that" ||
         c === "repeat my sentence" ||
@@ -440,7 +716,6 @@ function processCommand(command) {
         return;
     }
 
-    // Repeat a specific sentence.
     const repeatMatch = command.match(
         /^repeat(?:\s+after me)?\s*[:,\-]?\s*(.+)$/i
     );
@@ -451,25 +726,17 @@ function processCommand(command) {
         return;
     }
 
-    // Copy a sentence.
     const copyMatch = command.match(
         /^copy(?:\s+this sentence|\s+this)?\s*[:,\-]?\s*(.+)$/i
     );
 
     if (copyMatch) {
-        const sentence = copyMatch[1].trim();
-
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(sentence)
-                .then(() => speak("Copied to your clipboard, boss."))
-                .catch(() => speak("I could not access your clipboard, boss."));
-        } else {
-            speak("Clipboard access is unavailable, boss.");
-        }
+        navigator.clipboard.writeText(copyMatch[1])
+            .then(() => speak("Copied to your clipboard, boss."))
+            .catch(() => speak("I could not access your clipboard, boss."));
         return;
     }
 
-    // Save the latest ordinary sentence for a future repeat command.
     lastUserSentence = command;
 
     if (c.includes("youtube")) {
@@ -505,9 +772,7 @@ function processCommand(command) {
     speak("I am still learning how to handle that request, boss. Try asking me a basic question or telling me to repeat a sentence.");
 }
 
-// ----------------------------------
-// STUDY TIME CALCULATOR
-// ----------------------------------
+// STUDY CALCULATOR
 
 function calculateStudy() {
     const q = Number(document.getElementById("questions").value);
@@ -531,9 +796,7 @@ function calculateStudy() {
     speak(result);
 }
 
-// ----------------------------------
 // QUICK RECALL
-// ----------------------------------
 
 function makeRecall() {
     const notes = document.getElementById("notes").value.trim();
@@ -558,9 +821,7 @@ function makeRecall() {
     speak("Your quick recall summary is ready, boss.");
 }
 
-// ----------------------------------
 // QUICK LINKS
-// ----------------------------------
 
 function openYouTube() {
     window.open("https://www.youtube.com", "_blank");
@@ -579,9 +840,7 @@ function classroomInfo() {
     alert("Google Classroom integration will be added in a future upgrade.");
 }
 
-// ----------------------------------
 // CHAT INPUT
-// ----------------------------------
 
 function sendCommand() {
     const input = document.getElementById("command");
@@ -595,11 +854,12 @@ function sendCommand() {
     processCommand(command);
 }
 
-// ----------------------------------
-// START
-// ----------------------------------
+// START WEBSITE
 
 window.addEventListener("load", () => {
     initialiseMicrophone();
 });
 </script>
+
+</body>
+</html>
