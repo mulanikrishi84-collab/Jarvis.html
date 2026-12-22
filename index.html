@@ -5,7 +5,6 @@ let wakeRecognition = null;
 let clapStream = null;
 let audioContext = null;
 
-let listening = false;
 let activated = false;
 let wakePaused = false;
 let speaking = false;
@@ -16,214 +15,212 @@ let lastUserSentence = "";
 let lastSpokenSentence = "";
 
 // ----------------------------------
-// JARVIS VOICE
+// VOICE
 // ----------------------------------
 
-function speak(text, callback) {
-  const response = document.getElementById("response");
-  response.textContent = text;
+function speak(message, callback) {
+    const response = document.getElementById("response");
+    if (response) response.textContent = message;
 
-  lastSpokenSentence = text;
+    lastSpokenSentence = message;
 
-  if (!("speechSynthesis" in window)) {
-    if (callback) callback();
-    return;
-  }
+    if (!("speechSynthesis" in window)) {
+        if (callback) callback();
+        return;
+    }
 
-  speechSynthesis.cancel();
+    speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(text);
-  const voices = speechSynthesis.getVoices();
+    const utterance = new SpeechSynthesisUtterance(message);
+    const voices = speechSynthesis.getVoices();
 
-  const british =
-    voices.find(v =>
-      v.lang === "en-GB" &&
-      /Daniel|Oliver|Arthur|Ryan|George/i.test(v.name)
-    ) ||
-    voices.find(v => v.lang === "en-GB");
+    const britishVoice =
+        voices.find(v => v.lang === "en-GB" &&
+            /Daniel|Oliver|Arthur|Ryan|George/i.test(v.name)) ||
+        voices.find(v => v.lang === "en-GB");
 
-  if (british) utterance.voice = british;
+    if (britishVoice) utterance.voice = britishVoice;
 
-  utterance.lang = "en-GB";
-  utterance.rate = 0.94;
-  utterance.pitch = 0.88;
-  utterance.volume = 1;
+    utterance.lang = "en-GB";
+    utterance.rate = 0.94;
+    utterance.pitch = 0.88;
+    utterance.volume = 1;
 
-  speaking = true;
+    speaking = true;
 
-  utterance.onend = () => {
-    speaking = false;
-    if (callback) callback();
-  };
+    utterance.onend = () => {
+        speaking = false;
+        if (callback) callback();
+    };
 
-  utterance.onerror = () => {
-    speaking = false;
-    if (callback) callback();
-  };
+    utterance.onerror = () => {
+        speaking = false;
+        if (callback) callback();
+    };
 
-  speechSynthesis.speak(utterance);
+    speechSynthesis.speak(utterance);
 }
 
 function testVoice() {
-  speak("Good evening, boss. All systems are operational. How may I assist you?");
+    speak("Good evening, boss. All systems are operational. How may I assist you?");
 }
 
 // ----------------------------------
 // CHAT DISPLAY
 // ----------------------------------
 
-function addMessage(sender, text, type) {
-  const log = document.getElementById("chatLog");
-  const div = document.createElement("div");
+function addMessage(sender, message, type) {
+    const log = document.getElementById("chatLog");
+    if (!log) return;
 
-  div.className = "message " + type;
-  div.textContent = sender + ": " + text;
+    const div = document.createElement("div");
+    div.className = "message " + type;
+    div.textContent = sender + ": " + message;
 
-  log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
 }
 
 // ----------------------------------
-// AUTOMATIC WAKE WORD
+// WAKE WORD
 // ----------------------------------
 
 function stopWakeWord() {
-  wakePaused = true;
+    wakePaused = true;
 
-  if (wakeRecognition) {
-    try {
-      wakeRecognition.stop();
-    } catch (e) {}
-  }
+    if (wakeRecognition) {
+        try {
+            wakeRecognition.stop();
+        } catch (e) {}
+    }
 }
 
 function startWakeWord() {
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+    const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  if (!SpeechRecognition || !clapStream ||
-      wakePaused || activated || speaking) {
-    return;
-  }
+    if (!SpeechRecognition || !clapStream ||
+        wakePaused || activated || speaking) return;
 
-  if (!wakeRecognition) {
-    wakeRecognition = new SpeechRecognition();
+    if (!wakeRecognition) {
+        wakeRecognition = new SpeechRecognition();
 
-    wakeRecognition.lang = "en-GB";
-    wakeRecognition.continuous = true;
-    wakeRecognition.interimResults = true;
+        wakeRecognition.lang = "en-GB";
+        wakeRecognition.continuous = true;
+        wakeRecognition.interimResults = true;
 
-    wakeRecognition.onresult = event => {
-      if (activated || speaking) return;
+        wakeRecognition.onresult = event => {
+            if (activated || speaking) return;
 
-      for (let i = event.resultIndex;
-           i < event.results.length; i++) {
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const words = event.results[i][0].transcript.toLowerCase();
 
-        const words =
-          event.results[i][0].transcript.toLowerCase();
+                if (words.includes("hello jarvis") ||
+                    words.includes("hey jarvis")) {
+                    activateJarvis();
+                    return;
+                }
+            }
+        };
 
-        if (
-          words.includes("hello jarvis") ||
-          words.includes("hey jarvis")
-        ) {
-          activateJarvis();
-          return;
-        }
-      }
-    };
+        wakeRecognition.onend = () => {
+            if (!wakePaused && !activated && !speaking && clapStream) {
+                setTimeout(() => {
+                    try {
+                        wakeRecognition.start();
+                    } catch (e) {}
+                }, 700);
+            }
+        };
 
-    wakeRecognition.onend = () => {
-      if (!wakePaused && !activated && !speaking && clapStream) {
-        setTimeout(() => {
-          try {
-            wakeRecognition.start();
-          } catch (e) {}
-        }, 700);
-      }
-    };
+        wakeRecognition.onerror = event => {
+            if (event.error === "not-allowed") {
+                const status = document.getElementById("micStatus");
+                if (status) status.textContent = "Microphone permission unavailable.";
+            }
+        };
+    }
 
-    wakeRecognition.onerror = event => {
-      if (event.error === "not-allowed") {
-        document.getElementById("micStatus").textContent =
-          "Speech recognition permission unavailable.";
-      }
-    };
-  }
+    wakePaused = false;
 
-  wakePaused = false;
-
-  try {
-    wakeRecognition.start();
-  } catch (e) {}
+    try {
+        wakeRecognition.start();
+    } catch (e) {}
 }
 
 // ----------------------------------
-// JARVIS ACTIVATION
+// ACTIVATION
 // ----------------------------------
 
 function activateJarvis() {
-  if (activated || speaking) return;
+    if (activated || speaking) return;
 
-  activated = true;
+    activated = true;
+    stopWakeWord();
 
-  stopWakeWord();
+    const status = document.getElementById("status");
+    const wakeText = document.getElementById("wakeText");
 
-  document.getElementById("status").textContent =
-    "JARVIS ACTIVATED";
+    if (status) status.textContent = "JARVIS ACTIVATED";
+    if (wakeText) wakeText.textContent = "JARVIS IS AWAKE";
 
-  document.getElementById("wakeText").textContent =
-    "JARVIS IS AWAKE";
-
-  speak("Yes, boss?", () => {
-    startListening();
-  });
+    speak("Yes, boss?", () => startListening());
 }
 
 // ----------------------------------
-// AUTOMATIC MICROPHONE PERMISSION
+// MICROPHONE
 // ----------------------------------
 
 async function initialiseMicrophone() {
-  try {
-    clapStream =
-      await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        }
-      });
-
-    audioContext =
-      new (window.AudioContext ||
-           window.webkitAudioContext)();
-
-    if (audioContext.state === "suspended") {
-      await audioContext.resume();
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+        const status = document.getElementById("micStatus");
+        if (status) status.textContent = "Use HTTPS or localhost for microphone access.";
+        return;
     }
 
-    startClapDetection();
-    startWakeWord();
+    try {
+        clapStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+            }
+        });
 
-    document.getElementById("micStatus").textContent =
-      "Microphone: Active";
+        const AudioContextClass =
+            window.AudioContext || window.webkitAudioContext;
 
-    document.getElementById("wakeText").textContent =
-      'Say "Hello JARVIS" or clap twice';
+        if (!AudioContextClass) {
+            throw new Error("Audio processing is not supported.");
+        }
 
-    document.getElementById("status").textContent =
-      "SYSTEM READY";
+        audioContext = new AudioContextClass();
 
-  } catch (error) {
-    document.getElementById("micStatus").textContent =
-      "Microphone permission required.";
+        if (audioContext.state === "suspended") {
+            await audioContext.resume();
+        }
 
-    document.getElementById("wakeText").textContent =
-      "Please allow microphone access.";
+        startClapDetection();
+        startWakeWord();
 
-    speak("Boss, I need microphone permission to activate hands-free mode.");
-  }
+        const micStatus = document.getElementById("micStatus");
+        const wakeText = document.getElementById("wakeText");
+        const status = document.getElementById("status");
+
+        if (micStatus) micStatus.textContent = "Microphone: Active";
+        if (wakeText) wakeText.textContent = 'Say "Hello JARVIS" or clap twice';
+        if (status) status.textContent = "SYSTEM READY";
+
+    } catch (error) {
+        const micStatus = document.getElementById("micStatus");
+        const wakeText = document.getElementById("wakeText");
+
+        if (micStatus) micStatus.textContent = "Microphone permission required.";
+        if (wakeText) wakeText.textContent = "Please allow microphone access.";
+
+        console.error("Microphone error:", error);
+    }
 }
 
 // ----------------------------------
@@ -231,214 +228,198 @@ async function initialiseMicrophone() {
 // ----------------------------------
 
 function startClapDetection() {
-  const source =
-    audioContext.createMediaStreamSource(clapStream);
+    const source = audioContext.createMediaStreamSource(clapStream);
+    const analyser = audioContext.createAnalyser();
 
-  const analyser = audioContext.createAnalyser();
+    analyser.fftSize = 512;
+    source.connect(analyser);
 
-  analyser.fftSize = 512;
-  source.connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
 
-  const data = new Uint8Array(analyser.fftSize);
+    function detect() {
+        if (!clapStream || !clapStream.active) return;
 
-  function detect() {
-    if (!clapStream || !clapStream.active) return;
+        analyser.getByteTimeDomainData(data);
 
-    analyser.getByteTimeDomainData(data);
+        let sum = 0;
 
-    let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+            const sample = (data[i] - 128) / 128;
+            sum += sample * sample;
+        }
 
-    for (let i = 0; i < data.length; i++) {
-      const sample = (data[i] - 128) / 128;
-      sum += sample * sample;
+        const volume = Math.sqrt(sum / data.length);
+        const now = Date.now();
+
+        if (volume > 0.24 && now - lastClap > 250) {
+            lastClap = now;
+            clapTimes.push(now);
+
+            clapTimes = clapTimes.filter(time => now - time < 950);
+
+            if (clapTimes.length >= 2) {
+                clapTimes = [];
+                activateJarvis();
+            }
+        }
+
+        requestAnimationFrame(detect);
     }
 
-    const volume = Math.sqrt(sum / data.length);
-    const now = Date.now();
-
-    // Adjust this threshold if claps are not detected.
-    if (volume > 0.24 && now - lastClap > 250) {
-
-      lastClap = now;
-      clapTimes.push(now);
-
-      clapTimes = clapTimes.filter(
-        time => now - time < 950
-      );
-
-      if (clapTimes.length >= 2) {
-        clapTimes = [];
-        activateJarvis();
-      }
-    }
-
-    requestAnimationFrame(detect);
-  }
-
-  detect();
+    detect();
 }
 
 // ----------------------------------
-// VOICE COMMAND LISTENING
+// COMMAND LISTENING
 // ----------------------------------
 
 function startListening() {
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+    const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  if (!SpeechRecognition) {
-    speak("Speech recognition is not supported in this browser, boss.");
-    activated = false;
-    wakePaused = false;
-    startWakeWord();
-    return;
-  }
+    if (!SpeechRecognition) {
+        speak("Speech recognition is not supported in this browser, boss.");
+        activated = false;
+        wakePaused = false;
+        startWakeWord();
+        return;
+    }
 
-  if (recognition) {
+    if (recognition) {
+        try {
+            recognition.stop();
+        } catch (e) {}
+    }
+
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+        const status = document.getElementById("status");
+        const micStatus = document.getElementById("micStatus");
+
+        if (status) status.textContent = "LISTENING";
+        if (micStatus) micStatus.textContent = "Listening for your command...";
+    };
+
+    recognition.onresult = event => {
+        const command = event.results[0][0].transcript.trim();
+
+        addMessage("YOU", command, "user");
+        processCommand(command);
+    };
+
+    recognition.onerror = event => {
+        const micStatus = document.getElementById("micStatus");
+        if (micStatus) micStatus.textContent = "Voice error: " + event.error;
+    };
+
+    recognition.onend = () => {
+        activated = false;
+
+        const status = document.getElementById("status");
+        if (status) status.textContent = "SYSTEM READY";
+
+        setTimeout(() => {
+            wakePaused = false;
+            startWakeWord();
+        }, 1500);
+    };
+
     try {
-      recognition.stop();
-    } catch (e) {}
-  }
-
-  recognition = new SpeechRecognition();
-
-  recognition.lang = "en-IN";
-  recognition.continuous = false;
-  recognition.interimResults = false;
-
-  recognition.onstart = () => {
-    listening = true;
-
-    document.getElementById("status").textContent =
-      "LISTENING";
-
-    document.getElementById("micStatus").textContent =
-      "Listening for your command...";
-  };
-
-  recognition.onresult = event => {
-    const command =
-      event.results[0][0].transcript.trim();
-
-    addMessage("YOU", command, "user");
-
-    processCommand(command);
-  };
-
-  recognition.onerror = event => {
-    document.getElementById("micStatus").textContent =
-      "Voice error: " + event.error;
-  };
-
-  recognition.onend = () => {
-    listening = false;
-    activated = false;
-
-    document.getElementById("status").textContent =
-      "SYSTEM READY";
-
-    setTimeout(() => {
-      wakePaused = false;
-      startWakeWord();
-    }, 1500);
-  };
-
-  try {
-    recognition.start();
-  } catch (e) {
-    activated = false;
-    wakePaused = false;
-    startWakeWord();
-  }
+        recognition.start();
+    } catch (e) {
+        activated = false;
+        wakePaused = false;
+        startWakeWord();
+    }
 }
 
 function stopListening() {
-  if (recognition) recognition.stop();
+    if (recognition) {
+        try {
+            recognition.stop();
+        } catch (e) {}
+    }
 
-  listening = false;
-  activated = false;
+    activated = false;
 
-  document.getElementById("status").textContent =
-    "SYSTEM STANDBY";
+    const status = document.getElementById("status");
+    if (status) status.textContent = "SYSTEM STANDBY";
 
-  wakePaused = false;
-  startWakeWord();
+    wakePaused = false;
+    startWakeWord();
 }
 
 // ----------------------------------
-// BASIC INTELLIGENCE
+// BASIC RESPONSES
 // ----------------------------------
 
 function basicAI(command) {
-  const c = command.toLowerCase().trim();
+    const c = command.toLowerCase().trim();
 
-  if (
-    c.includes("how are you") ||
-    c.includes("how are you doing")
-  ) {
-    return "I am functioning perfectly, boss. Thank you for asking.";
-  }
+    if (c.includes("how are you")) {
+        return "I am functioning perfectly, boss. Thank you for asking.";
+    }
 
-  if (c.includes("who are you")) {
-    return "I am JARVIS, your personal intelligent assistant. I am here to help you with your work, studies and everyday tasks.";
-  }
+    if (c.includes("who are you")) {
+        return "I am JARVIS, your personal digital assistant. I am here to help you.";
+    }
 
-  if (c.includes("what can you do")) {
-    return "I can answer basic questions, repeat sentences, open websites, calculate your study time and help you with revision.";
-  }
+    if (c.includes("what can you do")) {
+        return "I can answer basic questions, repeat sentences, open websites and help with study planning.";
+    }
 
-  if (c.includes("what is your name")) {
-    return "My name is JARVIS. Just A Rather Very Intelligent System.";
-  }
+    if (c.includes("what is your name")) {
+        return "My name is JARVIS. Just A Rather Very Intelligent System.";
+    }
 
-  if (c.includes("who created you")) {
-    return "I was created to assist you, boss. Consider me your personal digital assistant.";
-  }
+    if (c.includes("who created you")) {
+        return "I was created to assist you, boss.";
+    }
 
-  if (c.includes("good morning")) {
-    return "Good morning, boss. I hope you are having a productive day.";
-  }
+    if (c.includes("good morning")) {
+        return "Good morning, boss. Have a productive day.";
+    }
 
-  if (c.includes("good evening")) {
-    return "Good evening, boss. How may I assist you?";
-  }
+    if (c.includes("good evening")) {
+        return "Good evening, boss. How may I assist you?";
+    }
 
-  if (c.includes("good night")) {
-    return "Good night, boss. Rest well.";
-  }
+    if (c.includes("good night")) {
+        return "Good night, boss. Rest well.";
+    }
 
-  if (c.includes("tell me a joke")) {
-    return "Why did the computer go to the doctor? Because it had a virus.";
-  }
+    if (c.includes("tell me a joke")) {
+        return "Why did the computer go to the doctor? Because it had a virus.";
+    }
 
-  if (c.includes("thank you") || c.includes("thanks")) {
-    return "Always a pleasure, boss.";
-  }
+    if (c.includes("thank you") || c.includes("thanks")) {
+        return "Always a pleasure, boss.";
+    }
 
-  if (c.includes("your age")) {
-    return "I do not age, boss. I simply get upgraded.";
-  }
+    if (c.includes("your age")) {
+        return "I do not age, boss. I simply get upgraded.";
+    }
 
-  if (c.includes("what is the date") ||
-      c.includes("today's date")) {
-    return "Today is " +
-      new Date().toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      });
-  }
+    if (c.includes("what is the date") || c.includes("today's date")) {
+        return "Today is " + new Date().toLocaleDateString("en-IN", {
+            day: "numeric",
+            month: "long",
+            year: "numeric"
+        });
+    }
 
-  if (c.includes("what time")) {
-    return "The current time is " +
-      new Date().toLocaleTimeString("en-IN", {
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-  }
+    if (c.includes("what time")) {
+        return "The current time is " + new Date().toLocaleTimeString("en-IN", {
+            hour: "2-digit",
+            minute: "2-digit"
+        });
+    }
 
-  return null;
+    return null;
 }
 
 // ----------------------------------
@@ -446,79 +427,82 @@ function basicAI(command) {
 // ----------------------------------
 
 function processCommand(command) {
-  const c = command.toLowerCase().trim();
+    const c = command.toLowerCase().trim();
 
-  lastUserSentence = command;
+    // Repeat the previous sentence, not the current command.
+    if (
+        c === "repeat that" ||
+        c === "repeat my sentence" ||
+        c === "repeat the same sentence" ||
+        c === "say that again"
+    ) {
+        speak(lastUserSentence || "There is no previous sentence to repeat, boss.");
+        return;
+    }
 
-  // Repeat the user's previous sentence.
-  if (
-    c === "repeat that" ||
-    c === "repeat my sentence" ||
-    c === "repeat the same sentence" ||
-    c === "say that again"
-  ) {
-    speak(lastUserSentence);
-    return;
-  }
+    // Repeat a specific sentence.
+    const repeatMatch = command.match(
+        /^repeat(?:\s+after me)?\s*[:,\-]?\s*(.+)$/i
+    );
 
-  // Repeat a specific sentence.
-  const repeatMatch = command.match(
-    /^repeat(?: after me)?\s*[:,-]?\s*(.+)$/i
-  );
+    if (repeatMatch) {
+        lastUserSentence = repeatMatch[1].trim();
+        speak(lastUserSentence);
+        return;
+    }
 
-  if (repeatMatch) {
-    speak(repeatMatch[1]);
-    return;
-  }
+    // Copy a sentence.
+    const copyMatch = command.match(
+        /^copy(?:\s+this sentence|\s+this)?\s*[:,\-]?\s*(.+)$/i
+    );
 
-  // Copy a sentence when asked.
-  const copyMatch = command.match(
-    /^copy(?: this sentence| this)?\s*[:,-]?\s*(.+)$/i
-  );
+    if (copyMatch) {
+        const sentence = copyMatch[1].trim();
 
-  if (copyMatch) {
-    navigator.clipboard.writeText(copyMatch[1])
-      .then(() => speak("Copied to your clipboard, boss."))
-      .catch(() => speak("I could not access your clipboard, boss."));
-    return;
-  }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(sentence)
+                .then(() => speak("Copied to your clipboard, boss."))
+                .catch(() => speak("I could not access your clipboard, boss."));
+        } else {
+            speak("Clipboard access is unavailable, boss.");
+        }
+        return;
+    }
 
-  // Open websites.
-  if (c.includes("youtube")) {
-    speak("Opening YouTube, boss.");
-    openYouTube();
-    return;
-  }
+    // Save the latest ordinary sentence for a future repeat command.
+    lastUserSentence = command;
 
-  if (c.includes("classroom")) {
-    speak("Opening Google Classroom, boss.");
-    openClassroom();
-    return;
-  }
+    if (c.includes("youtube")) {
+        speak("Opening YouTube, boss.");
+        openYouTube();
+        return;
+    }
 
-  if (c.includes("google")) {
-    speak("Opening Google, boss.");
-    openGoogle();
-    return;
-  }
+    if (c.includes("classroom")) {
+        speak("Opening Google Classroom, boss.");
+        openClassroom();
+        return;
+    }
 
-  // Study commands.
-  if (c.includes("study") || c.includes("question bank")) {
-    speak("Certainly, boss. I can help you plan your study session. Enter your question count in the study intelligence panel.");
-    return;
-  }
+    if (c.includes("google")) {
+        speak("Opening Google, boss.");
+        openGoogle();
+        return;
+    }
 
-  // Basic intelligent responses.
-  const answer = basicAI(command);
+    if (c.includes("study") || c.includes("question bank")) {
+        speak("Certainly, boss. Enter your question count in the study intelligence panel.");
+        return;
+    }
 
-  if (answer) {
-    speak(answer);
-    return;
-  }
+    const answer = basicAI(command);
 
-  speak(
-    "I understand your command, boss. I am still learning how to handle that request. You can ask me basic questions, ask me to repeat sentences, or tell me to open a website."
-  );
+    if (answer) {
+        speak(answer);
+        return;
+    }
+
+    speak("I am still learning how to handle that request, boss. Try asking me a basic question or telling me to repeat a sentence.");
 }
 
 // ----------------------------------
@@ -526,25 +510,25 @@ function processCommand(command) {
 // ----------------------------------
 
 function calculateStudy() {
-  const q = Number(document.getElementById("questions").value);
-  const m = Number(document.getElementById("minutes").value);
+    const q = Number(document.getElementById("questions").value);
+    const m = Number(document.getElementById("minutes").value);
 
-  if (!Number.isInteger(q) || q < 1 ||
-      !Number.isFinite(m) || m < 1) {
-    alert("Please enter valid question and time values.");
-    return;
-  }
+    if (!Number.isInteger(q) || q < 1 ||
+        !Number.isFinite(m) || m < 1) {
+        alert("Please enter valid question and time values.");
+        return;
+    }
 
-  const total = q * m;
-  const hours = Math.floor(total / 60);
-  const mins = total % 60;
+    const total = q * m;
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
 
-  const result =
-    `Estimated preparation time: ${hours} hour(s) and ${mins} minutes. ` +
-    `Suggested sessions: ${Math.ceil(q / 5)} sessions of about 5 questions each.`;
+    const result =
+        `Estimated preparation time: ${hours} hour(s) and ${mins} minutes. ` +
+        `Suggested sessions: ${Math.ceil(q / 5)} sessions of about 5 questions each.`;
 
-  document.getElementById("studyResult").textContent = result;
-  speak(result);
+    document.getElementById("studyResult").textContent = result;
+    speak(result);
 }
 
 // ----------------------------------
@@ -552,26 +536,26 @@ function calculateStudy() {
 // ----------------------------------
 
 function makeRecall() {
-  const text = document.getElementById("notes").value.trim();
+    const notes = document.getElementById("notes").value.trim();
 
-  if (!text) {
-    alert("Please paste your notes first.");
-    return;
-  }
+    if (!notes) {
+        alert("Please paste your notes first.");
+        return;
+    }
 
-  const sentences = text.match(/[^.!?]+[.!?]?/g) || [text];
+    const sentences = notes.match(/[^.!?]+[.!?]?/g) || [notes];
 
-  const important = sentences
-    .map(s => s.trim())
-    .filter(s => s.length > 20)
-    .slice(0, 5);
+    const important = sentences
+        .map(s => s.trim())
+        .filter(s => s.length > 20)
+        .slice(0, 5);
 
-  const result = important.join(" • ");
+    const result = important.join(" • ");
 
-  document.getElementById("recallResult").textContent =
-    result || text.slice(0, 400);
+    document.getElementById("recallResult").textContent =
+        result || notes.slice(0, 400);
 
-  speak("Your quick recall summary is ready, boss.");
+    speak("Your quick recall summary is ready, boss.");
 }
 
 // ----------------------------------
@@ -579,44 +563,43 @@ function makeRecall() {
 // ----------------------------------
 
 function openYouTube() {
-  window.open("https://www.youtube.com", "_blank");
+    window.open("https://www.youtube.com", "_blank");
 }
 
 function openGoogle() {
-  window.open("https://www.google.com", "_blank");
+    window.open("https://www.google.com", "_blank");
 }
 
 function openClassroom() {
-  window.open("https://classroom.google.com", "_blank");
+    window.open("https://classroom.google.com", "_blank");
 }
 
 function classroomInfo() {
-  speak("Boss, Google Classroom requires a separate secure integration.");
-  alert("Google Classroom integration will be added in a future upgrade.");
+    speak("Boss, Google Classroom requires a separate secure integration.");
+    alert("Google Classroom integration will be added in a future upgrade.");
 }
 
 // ----------------------------------
-// CHAT
+// CHAT INPUT
 // ----------------------------------
 
 function sendCommand() {
-  const input = document.getElementById("command");
-  const command = input.value.trim();
+    const input = document.getElementById("command");
+    const command = input.value.trim();
 
-  if (!command) return;
+    if (!command) return;
 
-  addMessage("YOU", command, "user");
-  input.value = "";
+    addMessage("YOU", command, "user");
+    input.value = "";
 
-  processCommand(command);
+    processCommand(command);
 }
 
 // ----------------------------------
-// START JARVIS AUTOMATICALLY
+// START
 // ----------------------------------
 
 window.addEventListener("load", () => {
-  initialiseMicrophone();
+    initialiseMicrophone();
 });
 </script>
-
