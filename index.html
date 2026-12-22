@@ -1,0 +1,613 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. | Personal AI</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at center, #102d4b 0%, #071421 48%, #02070d 100%);
+  color: #d9f5ff;
+  font-family: "Segoe UI", Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 6%;
+  border-bottom: 1px solid #1c6380;
+  letter-spacing: 3px;
+}
+
+.logo {
+  color: #42d9ff;
+  font-size: 23px;
+  font-weight: bold;
+  text-shadow: 0 0 15px #00bfff;
+}
+
+.status {
+  font-size: 12px;
+  color: #61dfff;
+  letter-spacing: 1px;
+}
+
+main {
+  width: min(1100px, 92%);
+  margin: 35px auto;
+}
+
+.hero {
+  text-align: center;
+  padding: 20px 0 28px;
+}
+
+.hero h1 {
+  font-size: clamp(30px, 5vw, 54px);
+  letter-spacing: 8px;
+  margin: 10px 0;
+  color: #e4faff;
+  text-shadow: 0 0 25px #00aaff;
+}
+
+.hero p { color: #85b8ca; }
+
+.arc {
+  width: 190px;
+  height: 190px;
+  margin: 25px auto;
+  border-radius: 50%;
+  border: 2px solid #23bde9;
+  box-shadow: 0 0 20px #00bfff, inset 0 0 25px #087aa2;
+  display: grid;
+  place-items: center;
+  position: relative;
+  animation: pulse 3s infinite ease-in-out;
+}
+
+.arc::before, .arc::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 1px dashed #38cfff;
+}
+
+.arc::before { inset: 12px; }
+.arc::after { inset: 28px; }
+
+.core {
+  font-size: 36px;
+  color: #65e7ff;
+  text-shadow: 0 0 18px #00c8ff;
+}
+
+@keyframes pulse {
+  50% { box-shadow: 0 0 40px #00c8ff, inset 0 0 40px #087aa2; }
+}
+
+.panel {
+  background: rgba(7, 27, 43, .85);
+  border: 1px solid #17627f;
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 0 20px rgba(0, 175, 255, .08);
+}
+
+.panel h2 {
+  color: #45d8ff;
+  font-size: 16px;
+  letter-spacing: 2px;
+  margin-top: 0;
+}
+
+#response {
+  min-height: 55px;
+  line-height: 1.7;
+  color: #e1f7ff;
+}
+
+.controls, .quick-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+button {
+  background: #092d46;
+  color: #71e5ff;
+  border: 1px solid #1689b2;
+  border-radius: 7px;
+  padding: 12px 17px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+button:hover {
+  background: #105477;
+  box-shadow: 0 0 15px #008dca;
+}
+
+button.primary {
+  background: #087ca5;
+  color: white;
+}
+
+input, textarea {
+  width: 100%;
+  background: #061724;
+  color: white;
+  border: 1px solid #17627f;
+  border-radius: 7px;
+  padding: 13px;
+  outline: none;
+  margin: 8px 0;
+  font: inherit;
+}
+
+input:focus, textarea:focus {
+  border-color: #4cdbff;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 18px;
+}
+
+.small {
+  color: #80aabd;
+  font-size: 12px;
+}
+
+#chatLog {
+  max-height: 220px;
+  overflow-y: auto;
+  line-height: 1.7;
+  font-size: 14px;
+}
+
+.message { margin: 8px 0; }
+.user { color: #72d7ff; }
+.jarvis { color: #a5f3c4; }
+
+@media(max-width:650px) {
+  .grid { grid-template-columns: 1fr; }
+  header { padding: 18px 4%; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">J.A.R.V.I.S.</div>
+  <div class="status" id="status">SYSTEM STANDBY</div>
+</header>
+
+<main>
+
+<section class="hero">
+  <h1>GOOD EVENING, SIR.</h1>
+  <p>Your personal intelligent assistant.</p>
+
+  <div class="arc">
+    <div class="core">J</div>
+  </div>
+
+  <p id="wakeText">Waiting for two claps...</p>
+  <div class="small">Microphone activation requires your permission.</div>
+</section>
+
+<section class="panel">
+  <h2>VOICE COMMAND CENTER</h2>
+  <div id="response">Good evening, sir. JARVIS is standing by.</div>
+
+  <div class="controls">
+    <button class="primary" onclick="startListening()">🎙 Speak</button>
+    <button onclick="stopListening()">Stop listening</button>
+    <button onclick="enableClap()">👏 Enable double clap</button>
+    <button onclick="testVoice()">Test voice</button>
+  </div>
+
+  <p class="small" id="micStatus">Microphone: Not activated</p>
+</section>
+
+<section class="grid">
+
+  <div class="panel">
+    <h2>STUDY INTELLIGENCE</h2>
+    <p class="small">Enter your question-bank size and your estimated average preparation time per question.</p>
+
+    <input id="questions" type="number" min="1" placeholder="Number of questions">
+    <input id="minutes" type="number" min="1" placeholder="Minutes per question">
+
+    <button class="primary" onclick="calculateStudy()">Calculate time</button>
+    <p id="studyResult"></p>
+  </div>
+
+  <div class="panel">
+    <h2>QUICK RECALL</h2>
+    <p class="small">Paste your topic or notes to create a basic revision summary.</p>
+
+    <textarea id="notes" rows="4" placeholder="Paste your study material here..."></textarea>
+    <button class="primary" onclick="makeRecall()">Generate recall</button>
+    <p id="recallResult"></p>
+  </div>
+
+  <div class="panel">
+    <h2>GOOGLE CLASSROOM</h2>
+    <p>Assignment monitoring</p>
+    <p class="small" id="classroomStatus">
+      Not connected. Google authorization and Classroom API setup required.
+    </p>
+    <button onclick="classroomInfo()">Connection instructions</button>
+  </div>
+
+  <div class="panel">
+    <h2>QUICK ACCESS</h2>
+    <div class="quick-actions">
+      <button onclick="openYouTube()">▶ YouTube</button>
+      <button onclick="openGoogle()">Google</button>
+      <button onclick="openClassroom()">Classroom</button>
+    </div>
+  </div>
+
+</section>
+
+<section class="panel">
+  <h2>COMMUNICATION TERMINAL</h2>
+  <div id="chatLog">
+    <div class="message jarvis">JARVIS: All systems standing by, sir.</div>
+  </div>
+
+  <input id="command" placeholder="Type a command..." 
+  onkeydown="if(event.key==='Enter') sendCommand()">
+
+  <button class="primary" onclick="sendCommand()">Send command</button>
+</section>
+
+</main>
+
+<script>
+let recognition = null;
+let clapStream = null;
+let audioContext = null;
+let listening = false;
+let clapTimes = [];
+let lastClap = 0;
+
+// ----------------------------------
+// JARVIS VOICE
+// ----------------------------------
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    document.getElementById("response").textContent = text;
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voices = speechSynthesis.getVoices();
+
+  // Prefer a British English voice when available.
+  const british = voices.find(v => v.lang === "en-GB");
+
+  if (british) utterance.voice = british;
+
+  utterance.lang = "en-GB";
+  utterance.rate = 0.88;
+  utterance.pitch = 0.85;
+  utterance.volume = 1;
+
+  speechSynthesis.speak(utterance);
+  document.getElementById("response").textContent = text;
+}
+
+function testVoice() {
+  speak("Good evening, sir. All systems are operational. How may I assist you?");
+}
+
+// ----------------------------------
+// VOICE RECOGNITION
+// ----------------------------------
+
+function startListening() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    speak("Sir, speech recognition is not supported in this browser.");
+    return;
+  }
+
+  if (recognition) {
+    recognition.stop();
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = "en-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    listening = true;
+    document.getElementById("status").textContent = "LISTENING...";
+    document.getElementById("micStatus").textContent = "Microphone: Listening";
+  };
+
+  recognition.onresult = (event) => {
+    const command = event.results[0][0].transcript;
+    addMessage("YOU", command, "user");
+    processCommand(command);
+  };
+
+  recognition.onerror = (event) => {
+    document.getElementById("status").textContent = "VOICE ERROR";
+    document.getElementById("micStatus").textContent =
+      "Voice error: " + event.error;
+  };
+
+  recognition.onend = () => {
+    listening = false;
+    document.getElementById("status").textContent = "SYSTEM READY";
+  };
+
+  recognition.start();
+}
+
+function stopListening() {
+  if (recognition) recognition.stop();
+  listening = false;
+  document.getElementById("status").textContent = "SYSTEM STANDBY";
+}
+
+// ----------------------------------
+// DOUBLE CLAP DETECTION
+// ----------------------------------
+
+async function enableClap() {
+  try {
+    clapStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false
+      }
+    });
+
+    audioContext = new (window.AudioContext ||
+      window.webkitAudioContext)();
+
+    if (audioContext.state === "suspended") {
+      await audioContext.resume();
+    }
+
+    const source = audioContext.createMediaStreamSource(clapStream);
+    const analyser = audioContext.createAnalyser();
+
+    analyser.fftSize = 512;
+    source.connect(analyser);
+
+    const data = new Uint8Array(analyser.fftSize);
+
+    document.getElementById("micStatus").textContent =
+      "Microphone: Double-clap detection active";
+
+    document.getElementById("wakeText").textContent =
+      "Listening for two claps...";
+
+    document.getElementById("status").textContent = "CLAP DETECTION ON";
+
+    function detect() {
+      if (!clapStream || !clapStream.active) return;
+
+      analyser.getByteTimeDomainData(data);
+
+      let sum = 0;
+
+      for (let i = 0; i < data.length; i++) {
+        const sample = (data[i] - 128) / 128;
+        sum += sample * sample;
+      }
+
+      const rms = Math.sqrt(sum / data.length);
+      const now = Date.now();
+
+      // Adjust threshold according to your room and microphone.
+      if (rms > 0.24 && now - lastClap > 180) {
+        lastClap = now;
+        clapTimes.push(now);
+        clapTimes = clapTimes.filter(t => now - t < 900);
+
+        if (clapTimes.length >= 2) {
+          clapTimes = [];
+          document.getElementById("wakeText").textContent =
+            "JARVIS ACTIVATED";
+
+          document.getElementById("status").textContent = "AWAKE";
+
+          speak("At your service, sir.");
+          setTimeout(startListening, 1800);
+        }
+      }
+
+      requestAnimationFrame(detect);
+    }
+
+    detect();
+
+  } catch (error) {
+    speak("Microphone access was denied or unavailable, sir.");
+    document.getElementById("micStatus").textContent =
+      "Microphone error: " + error.message;
+  }
+}
+
+// ----------------------------------
+// COMMAND PROCESSING
+// ----------------------------------
+
+function processCommand(command) {
+  const c = command.toLowerCase().trim();
+
+  if (c.includes("youtube")) {
+    speak("Opening YouTube for you, sir.");
+    openYouTube();
+  }
+
+  else if (c.includes("google classroom") ||
+           c.includes("classroom")) {
+    speak("Opening Google Classroom, sir.");
+    openClassroom();
+  }
+
+  else if (c.includes("google")) {
+    speak("Opening Google, sir.");
+    openGoogle();
+  }
+
+  else if (c.includes("how many") && c.includes("question")) {
+    speak("Please enter your question count in the study intelligence panel.");
+  }
+
+  else if (c.includes("study") || c.includes("question bank")) {
+    speak("Certainly, sir. Enter the number of questions and your average preparation time in the study panel.");
+  }
+
+  else if (c.includes("help")) {
+    speak("Of course, sir. Tell me which task you would like assistance with.");
+  }
+
+  else if (c.includes("time")) {
+    speak("The current time is " +
+      new Date().toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit"
+      }));
+  }
+
+  else if (c.includes("hello") || c.includes("hi")) {
+    speak("Hello, sir. How can I assist you today?");
+  }
+
+  else {
+    speak("I have received your command, sir. My advanced AI connection is not configured yet.");
+  }
+}
+
+// ----------------------------------
+// STUDY TIME CALCULATOR
+// ----------------------------------
+
+function calculateStudy() {
+  const q = Number(document.getElementById("questions").value);
+  const m = Number(document.getElementById("minutes").value);
+
+  if (!Number.isInteger(q) || q < 1 || !Number.isFinite(m) || m < 1) {
+    alert("Please enter valid question and time values.");
+    return;
+  }
+
+  const total = q * m;
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+
+  const result =
+    `Estimated preparation time: ${hours} hour(s) and ${mins} minutes. ` +
+    `Suggested sessions: ${Math.ceil(q / 5)} sessions of about 5 questions each.`;
+
+  document.getElementById("studyResult").textContent = result;
+  speak(result);
+}
+
+// ----------------------------------
+// BASIC QUICK RECALL
+// ----------------------------------
+
+function makeRecall() {
+  const text = document.getElementById("notes").value.trim();
+
+  if (!text) {
+    alert("Please paste your notes first.");
+    return;
+  }
+
+  // A simple starter summary, not an AI-powered study engine.
+  const sentences = text.match(/[^.!?]+[.!?]?/g) || [text];
+  const important = sentences
+    .map(s => s.trim())
+    .filter(s => s.length > 20)
+    .slice(0, 5);
+
+  const result = important.join(" • ");
+
+  document.getElementById("recallResult").textContent =
+    result || text.slice(0, 400);
+
+  speak("Your quick recall summary is ready, sir.");
+}
+
+// ----------------------------------
+// QUICK LINKS
+// ----------------------------------
+
+function openYouTube() {
+  window.open("https://www.youtube.com", "_blank");
+}
+
+function openGoogle() {
+  window.open("https://www.google.com", "_blank");
+}
+
+function openClassroom() {
+  window.open("https://classroom.google.com", "_blank");
+}
+
+function classroomInfo() {
+  speak("Sir, Google Classroom requires Google authorization and API integration. The current frontend only opens the Classroom website.");
+  alert(
+    "To read assignments, connect Google OAuth and enable the Google Classroom API. A secure backend is required."
+  );
+}
+
+// ----------------------------------
+// CHAT
+// ----------------------------------
+
+function addMessage(sender, text, type) {
+  const log = document.getElementById("chatLog");
+  const div = document.createElement("div");
+
+  div.className = "message " + type;
+  div.textContent = sender + ": " + text;
+
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function sendCommand() {
+  const input = document.getElementById("command");
+  const command = input.value.trim();
+
+  if (!command) return;
+
+  addMessage("YOU", command, "user");
+  input.value = "";
+
+  processCommand(command);
+}
+
+</script>
+</body>
+</html>
