@@ -436,19 +436,23 @@ function startListening(fromSpeakButton = true) {
 
     recognition.onend = () => {
       listening = false;
-      if (!manualStop) {
-        status.textContent = "Reconnecting voice recognition...";
-        setTimeout(() => {
-          if (!manualStop && recognition && !listening) {
-            try { recognition.start(); }
-            catch (error) {
-              status.textContent = "Could not restart voice recognition: " + error.message;
-            }
-          }
-        }, 700);
-      } else {
+      if (manualStop) {
         document.getElementById("status").textContent = "SYSTEM STANDBY";
+        return;
       }
+      status.textContent = "Keeping hands-free listening active...";
+      let attempt = 0;
+      const restartRecognition = () => {
+        if (manualStop || !recognition || listening) return;
+        attempt++;
+        try {
+          recognition.start();
+        } catch (error) {
+          if (attempt < 8) setTimeout(restartRecognition, 500 + attempt * 350);
+          else status.textContent = "Voice recognition paused by browser. Press Enable double clap once to resume.";
+        }
+      };
+      setTimeout(restartRecognition, 500);
     };
   }
 
