@@ -394,30 +394,34 @@ function startListening(fromSpeakButton = true) {
         if (!event.results[i].isFinal || speaking) continue;
         const command = event.results[i][0].transcript.trim();
         if (!command) continue;
-        const lower = command.toLowerCase();
-        const wakeMatch = lower.match(/(?:hello|helo|hell[o0]?|hey|hay|hi|hai|help|hellp)?[\s,]*jarvis(?:[\s,]+(.*))?/i);
+        const lower = command.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+        // Accept common speech-to-text spellings of the wake word.
+        const wakeIndex = lower.search(/\b(jarvis|jervis|jarvies)\b/);
+        const hasWakeWord = wakeIndex >= 0;
 
-        if (!activated && wakeMatch) {
-          activated = true;
-          document.getElementById("wakeText").textContent = "JARVIS ACTIVATED";
-          document.getElementById("status").textContent = "AWAKE";
+        if (!activated && hasWakeWord) {
+          const afterWakeWord = lower.slice(wakeIndex).replace(/^(jarvis|jervis|jarvies)\b/, "").trim();
+          const beforeWakeWord = lower.slice(0, wakeIndex).trim();
+          const inlineTask = afterWakeWord || (beforeWakeWord && !/^(hello|hey|hi|help|helo|hai)$/.test(beforeWakeWord) ? beforeWakeWord : "");
           addMessage("YOU", command, "user");
-          const followUp = (wakeMatch[1] || "").trim();
-          if (followUp) {
+          if (inlineTask) {
             activated = false;
-            processCommand(followUp);
+            document.getElementById("wakeText").textContent = "COMMAND RECEIVED";
+            processCommand(inlineTask);
           } else {
+            activated = true;
+            document.getElementById("wakeText").textContent = "JARVIS ACTIVATED — SPEAK AFTER THE RESPONSE";
+            document.getElementById("status").textContent = "AWAKE";
             speak("Yes, boss?");
           }
           continue;
         }
 
-        if (activated) {
-          const task = wakeMatch ? ((wakeMatch[1] || "").trim() || command) : command;
+        if (activated && !speaking) {
           addMessage("YOU", command, "user");
           activated = false;
-          processCommand(task);
-          document.getElementById("wakeText").textContent = "Listening for 'Hello JARVIS'...";
+          document.getElementById("wakeText").textContent = "Command received. Returning to wake-word mode.";
+          processCommand(command);
           document.getElementById("status").textContent = "LISTENING";
         }
       }
@@ -551,14 +555,14 @@ async function enableClap() {
       const now = Date.now();
 
       // Detect short, sharp clap transients rather than requiring a very high average volume.
-      const isClap = peak > 0.25 && rms > 0.045 && crest > 2.0;
+      const isClap = peak > 0.16 && rms > 0.022 && crest > 1.7;
       if (isClap && now - lastClap > 220) {
         lastClap = now;
         clapTimes.push(now);
-        clapTimes = clapTimes.filter(time => now - time < 1400);
+        clapTimes = clapTimes.filter(time => now - time < 1800);
 
         if (clapTimes.length === 1) {
-          document.getElementById("wakeText").textContent = "First clap detected — clap once more!";
+          document.getElementById("wakeText").textContent = "FIRST CLAP HEARD — clap once more within 1.8 seconds.";
           document.getElementById("micStatus").textContent = "Hands-free active — 1 of 2 claps detected.";
         }
 
