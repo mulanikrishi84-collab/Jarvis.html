@@ -525,9 +525,9 @@ async function enableClap() {
     lastClap = 0;
 
     document.getElementById("micStatus").textContent =
-      "Microphone: Double-clap and wake-word detection active";
+      "HANDS-FREE ACTIVE - no more button clicks needed";
     document.getElementById("wakeText").textContent =
-      "Listening for two claps or 'Hello JARVIS'...";
+      "Clap twice or say Hey JARVIS. Then speak your task.";
     document.getElementById("status").textContent = "WAKE SYSTEM ACTIVE";
 
     function detectClaps() {
@@ -644,7 +644,7 @@ function initializeVoiceSystem() {
   } else if (!SpeechRecognition) {
     status.textContent = "Speech recognition is unavailable. Try the latest Chrome or Edge.";
   } else {
-    status.textContent = "Ready. Press Speak to start voice recognition.";
+    status.textContent = "Ready. Click Enable double clap once for hands-free wake-word mode.";
   }
 }
 window.addEventListener("DOMContentLoaded", initializeVoiceSystem);
