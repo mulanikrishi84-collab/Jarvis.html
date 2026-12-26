@@ -358,7 +358,7 @@ function testVoice() {
 // WAKE WORD + VOICE COMMANDS
 // ----------------------------------
 
-function startListening() {
+function startListening(fromSpeakButton = true) {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const status = document.getElementById("micStatus");
 
@@ -369,7 +369,12 @@ function startListening() {
   }
 
   manualStop = false;
-  status.textContent = "Starting voice recognition... please speak after it says LISTENING.";
+  if (fromSpeakButton) {
+    activated = true;
+    status.textContent = "Speak your command now...";
+  } else {
+    status.textContent = "Wake-word mode active. Say Hey JARVIS first.";
+  }
 
   if (!recognition) {
     recognition = new SpeechRecognition();
@@ -390,7 +395,7 @@ function startListening() {
         const command = event.results[i][0].transcript.trim();
         if (!command) continue;
         const lower = command.toLowerCase();
-        const wakeMatch = lower.match(/(?:hello|hey)\\s+jarvis(?:[\\s,]+(.*))?/i);
+        const wakeMatch = lower.match(/(?:hello|hey)\s+jarvis(?:[\s,]+(.*))?/i);
 
         if (!activated && wakeMatch) {
           activated = true;
@@ -408,9 +413,10 @@ function startListening() {
         }
 
         if (activated) {
+          const task = wakeMatch ? ((wakeMatch[1] || "").trim() || command) : command;
           addMessage("YOU", command, "user");
           activated = false;
-          processCommand(command);
+          processCommand(task);
           document.getElementById("wakeText").textContent = "Listening for 'Hello JARVIS'...";
           document.getElementById("status").textContent = "LISTENING";
         }
@@ -553,7 +559,7 @@ async function enableClap() {
     }
 
     detectClaps();
-    startListening();
+    startListening(false);
 
   } catch (error) {
     document.getElementById("micStatus").textContent =
