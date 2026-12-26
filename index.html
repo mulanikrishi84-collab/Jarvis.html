@@ -359,16 +359,17 @@ function testVoice() {
 // ----------------------------------
 
 function startListening() {
-  const SpeechRecognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const status = document.getElementById("micStatus");
 
   if (!SpeechRecognition) {
-    document.getElementById("micStatus").textContent =
-      "Microphone active. Voice recognition is not supported in this browser.";
+    status.textContent = "Voice recognition is not supported here. Try the latest Google Chrome or Microsoft Edge.";
+    document.getElementById("wakeText").textContent = "Speech recognition unavailable in this browser.";
     return;
   }
 
   manualStop = false;
+  status.textContent = "Starting voice recognition... please speak after it says LISTENING.";
 
   if (!recognition) {
     recognition = new SpeechRecognition();
@@ -378,32 +379,28 @@ function startListening() {
 
     recognition.onstart = () => {
       listening = true;
-      document.getElementById("status").textContent = activated ? "AWAKE" : "WAKE WORD ACTIVE";
-      document.getElementById("micStatus").textContent =
-        "Microphone: Listening for 'Hello JARVIS' or two claps";
+      document.getElementById("status").textContent = activated ? "AWAKE" : "LISTENING";
+      status.textContent = "Microphone: LISTENING — say 'Hello JARVIS' or 'Hey JARVIS'.";
+      document.getElementById("wakeText").textContent = "Listening for 'Hello JARVIS'...";
     };
 
     recognition.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
         if (!event.results[i].isFinal || speaking) continue;
-
         const command = event.results[i][0].transcript.trim();
         if (!command) continue;
-
         const lower = command.toLowerCase();
-        const wakeMatch = lower.match(/(?:hello|hey)\s+jarvis(?:[\s,]+(.*))?/i);
+        const wakeMatch = lower.match(/(?:hello|hey)\\s+jarvis(?:[\\s,]+(.*))?/i);
 
         if (!activated && wakeMatch) {
           activated = true;
           document.getElementById("wakeText").textContent = "JARVIS ACTIVATED";
           document.getElementById("status").textContent = "AWAKE";
           addMessage("YOU", command, "user");
-
           const followUp = (wakeMatch[1] || "").trim();
           if (followUp) {
-            speak("Certainly, sir.");
-            setTimeout(() => processCommand(followUp), 900);
             activated = false;
+            processCommand(followUp);
           } else {
             speak("Yes, boss?");
           }
@@ -414,27 +411,35 @@ function startListening() {
           addMessage("YOU", command, "user");
           activated = false;
           processCommand(command);
-          document.getElementById("wakeText").textContent =
-            "Listening for 'Hello JARVIS' or two claps...";
-          document.getElementById("status").textContent = "WAKE WORD ACTIVE";
+          document.getElementById("wakeText").textContent = "Listening for 'Hello JARVIS'...";
+          document.getElementById("status").textContent = "LISTENING";
         }
       }
     };
 
     recognition.onerror = (event) => {
-      if (event.error === "no-speech" || event.error === "aborted") return;
-      document.getElementById("micStatus").textContent =
-        "Voice recognition: " + event.error;
+      listening = false;
+      status.textContent = "Voice recognition error: " + event.error +
+        (event.error === "network" ? " — check your internet connection." : "");
+      if (event.error === "not-allowed" || event.error === "service-not-allowed" ||
+          event.error === "audio-capture") {
+        manualStop = true;
+        document.getElementById("wakeText").textContent = "Press Speak and allow microphone access.";
+      }
     };
 
     recognition.onend = () => {
       listening = false;
       if (!manualStop) {
+        status.textContent = "Reconnecting voice recognition...";
         setTimeout(() => {
-          if (!manualStop && recognition) {
-            try { recognition.start(); } catch (error) {}
+          if (!manualStop && recognition && !listening) {
+            try { recognition.start(); }
+            catch (error) {
+              status.textContent = "Could not restart voice recognition: " + error.message;
+            }
           }
-        }, 500);
+        }, 700);
       } else {
         document.getElementById("status").textContent = "SYSTEM STANDBY";
       }
@@ -442,7 +447,12 @@ function startListening() {
   }
 
   if (!listening) {
-    try { recognition.start(); } catch (error) {}
+    try {
+      recognition.start();
+    } catch (error) {
+      status.textContent = "Could not start voice recognition: " + error.message +
+        ". Press Speak once more.";
+    }
   }
 }
 
@@ -618,18 +628,19 @@ function processCommand(command) {
   }
 }
 
-// Request microphone access when the page opens. The browser will still
-// show its normal permission prompt; it cannot be bypassed by a website.
-async function initializeVoiceSystem() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    document.getElementById("micStatus").textContent =
-      "Microphone access requires a supported browser and HTTPS.";
-    return;
+// Do not request microphone access automatically on page load.
+// Browsers are more reliable when voice recognition starts from the Speak button.
+function initializeVoiceSystem() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const status = document.getElementById("micStatus");
+  if (!window.isSecureContext) {
+    status.textContent = "Microphone needs a secure HTTPS page.";
+  } else if (!SpeechRecognition) {
+    status.textContent = "Speech recognition is unavailable. Try the latest Chrome or Edge.";
+  } else {
+    status.textContent = "Ready. Press Speak to start voice recognition.";
   }
-
-  await enableClap();
 }
-
 window.addEventListener("DOMContentLoaded", initializeVoiceSystem);
 
 
