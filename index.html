@@ -281,7 +281,11 @@ input:focus, textarea:focus {
 let recognition = null;
 let clapStream = null;
 let audioContext = null;
+let clapAnimation = null;
 let listening = false;
+let activated = false;
+let speaking = false;
+let manualStop = false;
 let clapTimes = [];
 let lastClap = 0;
 
@@ -290,28 +294,28 @@ let lastClap = 0;
 // ----------------------------------
 
 function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    document.getElementById("response").textContent = text;
-    return;
-  }
+  const response = document.getElementById("response");
+  if (response) response.textContent = text;
+
+  if (!("speechSynthesis" in window)) return;
 
   window.speechSynthesis.cancel();
-
   const utterance = new SpeechSynthesisUtterance(text);
-  const voices = speechSynthesis.getVoices();
-
-  // Prefer a British English voice when available.
-  const british = voices.find(v => v.lang === "en-GB");
+  const voices = window.speechSynthesis.getVoices();
+  const british = voices.find(v => v.lang === "en-GB") ||
+                  voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en-gb"));
 
   if (british) utterance.voice = british;
-
   utterance.lang = "en-GB";
   utterance.rate = 0.88;
   utterance.pitch = 0.85;
   utterance.volume = 1;
 
-  speechSynthesis.speak(utterance);
-  document.getElementById("response").textContent = text;
+  utterance.onstart = () => { speaking = true; };
+  utterance.onend = () => { speaking = false; };
+  utterance.onerror = () => { speaking = false; };
+
+  window.speechSynthesis.speak(utterance);
 }
 
 function testVoice() {
@@ -319,7 +323,7 @@ function testVoice() {
 }
 
 // ----------------------------------
-// VOICE RECOGNITION
+// WAKE WORD + VOICE COMMANDS
 // ----------------------------------
 
 function startListening() {
@@ -327,49 +331,116 @@ function startListening() {
     window.SpeechRecognition || window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    speak("Sir, speech recognition is not supported in this browser.");
+    document.getElementById("micStatus").textContent =
+      "Microphone active. Voice recognition is not supported in this browser.";
     return;
   }
 
-  if (recognition) {
-    recognition.stop();
+  manualStop = false;
+
+  if (!recognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-IN";
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onstart = () => {
+      listening = true;
+      document.getElementById("status").textContent = activated ? "AWAKE" : "WAKE WORD ACTIVE";
+      document.getElementById("micStatus").textContent =
+        "Microphone: Listening for 'Hello JARVIS' or two claps";
+    };
+
+    recognition.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (!event.results[i].isFinal || speaking) continue;
+
+        const command = event.results[i][0].transcript.trim();
+        if (!command) continue;
+
+        const lower = command.toLowerCase();
+        const wakeMatch = lower.match(/(?:hello|hey)\s+jarvis(?:[\s,]+(.*))?/i);
+
+        if (!activated && wakeMatch) {
+          activated = true;
+          document.getElementById("wakeText").textContent = "JARVIS ACTIVATED";
+          document.getElementById("status").textContent = "AWAKE";
+          addMessage("YOU", command, "user");
+
+          const followUp = (wakeMatch[1] || "").trim();
+          if (followUp) {
+            speak("Certainly, sir.");
+            setTimeout(() => processCommand(followUp), 900);
+            activated = false;
+          } else {
+            speak("Yes, boss?");
+          }
+          continue;
+        }
+
+        if (activated) {
+          addMessage("YOU", command, "user");
+          activated = false;
+          processCommand(command);
+          document.getElementById("wakeText").textContent =
+            "Listening for 'Hello JARVIS' or two claps...";
+          document.getElementById("status").textContent = "WAKE WORD ACTIVE";
+        }
+      }
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      document.getElementById("micStatus").textContent =
+        "Voice recognition: " + event.error;
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      if (!manualStop) {
+        setTimeout(() => {
+          if (!manualStop && recognition) {
+            try { recognition.start(); } catch (error) {}
+          }
+        }, 500);
+      } else {
+        document.getElementById("status").textContent = "SYSTEM STANDBY";
+      }
+    };
   }
 
-  recognition = new SpeechRecognition();
-  recognition.lang = "en-IN";
-  recognition.continuous = false;
-  recognition.interimResults = false;
-
-  recognition.onstart = () => {
-    listening = true;
-    document.getElementById("status").textContent = "LISTENING...";
-    document.getElementById("micStatus").textContent = "Microphone: Listening";
-  };
-
-  recognition.onresult = (event) => {
-    const command = event.results[0][0].transcript;
-    addMessage("YOU", command, "user");
-    processCommand(command);
-  };
-
-  recognition.onerror = (event) => {
-    document.getElementById("status").textContent = "VOICE ERROR";
-    document.getElementById("micStatus").textContent =
-      "Voice error: " + event.error;
-  };
-
-  recognition.onend = () => {
-    listening = false;
-    document.getElementById("status").textContent = "SYSTEM READY";
-  };
-
-  recognition.start();
+  if (!listening) {
+    try { recognition.start(); } catch (error) {}
+  }
 }
 
 function stopListening() {
-  if (recognition) recognition.stop();
+  manualStop = true;
+  activated = false;
+
+  if (recognition) {
+    try { recognition.stop(); } catch (error) {}
+  }
+
+  if (clapAnimation) {
+    cancelAnimationFrame(clapAnimation);
+    clapAnimation = null;
+  }
+
+  if (clapStream) {
+    clapStream.getTracks().forEach(track => track.stop());
+    clapStream = null;
+  }
+
+  if (audioContext) {
+    audioContext.close().catch(() => {});
+    audioContext = null;
+  }
+
   listening = false;
   document.getElementById("status").textContent = "SYSTEM STANDBY";
+  document.getElementById("micStatus").textContent = "Microphone: Stopped";
+  document.getElementById("wakeText").textContent = "JARVIS is standing by.";
 }
 
 // ----------------------------------
@@ -377,6 +448,11 @@ function stopListening() {
 // ----------------------------------
 
 async function enableClap() {
+  if (clapStream && clapStream.active) {
+    speak("Double-clap detection is already active, sir.");
+    return;
+  }
+
   try {
     clapStream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -386,34 +462,30 @@ async function enableClap() {
       }
     });
 
-    audioContext = new (window.AudioContext ||
-      window.webkitAudioContext)();
-
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
     if (audioContext.state === "suspended") {
       await audioContext.resume();
     }
 
     const source = audioContext.createMediaStreamSource(clapStream);
     const analyser = audioContext.createAnalyser();
-
-    analyser.fftSize = 512;
+    analyser.fftSize = 1024;
     source.connect(analyser);
 
     const data = new Uint8Array(analyser.fftSize);
+    clapTimes = [];
+    lastClap = 0;
 
     document.getElementById("micStatus").textContent =
-      "Microphone: Double-clap detection active";
-
+      "Microphone: Double-clap and wake-word detection active";
     document.getElementById("wakeText").textContent =
-      "Listening for two claps...";
+      "Listening for two claps or 'Hello JARVIS'...";
+    document.getElementById("status").textContent = "WAKE SYSTEM ACTIVE";
 
-    document.getElementById("status").textContent = "CLAP DETECTION ON";
-
-    function detect() {
-      if (!clapStream || !clapStream.active) return;
+    function detectClaps() {
+      if (!clapStream || !clapStream.active || !audioContext) return;
 
       analyser.getByteTimeDomainData(data);
-
       let sum = 0;
 
       for (let i = 0; i < data.length; i++) {
@@ -424,34 +496,40 @@ async function enableClap() {
       const rms = Math.sqrt(sum / data.length);
       const now = Date.now();
 
-      // Adjust threshold according to your room and microphone.
-      if (rms > 0.24 && now - lastClap > 180) {
+      if (rms > 0.16 && now - lastClap > 250) {
         lastClap = now;
         clapTimes.push(now);
-        clapTimes = clapTimes.filter(t => now - t < 900);
+        clapTimes = clapTimes.filter(time => now - time < 900);
 
         if (clapTimes.length >= 2) {
           clapTimes = [];
-          document.getElementById("wakeText").textContent =
-            "JARVIS ACTIVATED";
-
-          document.getElementById("status").textContent = "AWAKE";
-
-          speak("At your service, sir.");
-          setTimeout(startListening, 1800);
+          activateJarvis("clap");
         }
       }
 
-      requestAnimationFrame(detect);
+      clapAnimation = requestAnimationFrame(detectClaps);
     }
 
-    detect();
+    detectClaps();
+    startListening();
 
   } catch (error) {
-    speak("Microphone access was denied or unavailable, sir.");
     document.getElementById("micStatus").textContent =
-      "Microphone error: " + error.message;
+      "Microphone permission needed: " + error.message;
+    document.getElementById("wakeText").textContent =
+      "Allow microphone access, then try again.";
+    speak("Sir, I need microphone permission to activate the wake system.");
   }
+}
+
+function activateJarvis(source) {
+  if (activated || speaking) return;
+
+  activated = true;
+  document.getElementById("wakeText").textContent =
+    source === "clap" ? "DOUBLE CLAP DETECTED — JARVIS AWAKE" : "JARVIS ACTIVATED";
+  document.getElementById("status").textContent = "AWAKE";
+  speak("Yes, boss?");
 }
 
 // ----------------------------------
@@ -466,8 +544,7 @@ function processCommand(command) {
     openYouTube();
   }
 
-  else if (c.includes("google classroom") ||
-           c.includes("classroom")) {
+  else if (c.includes("google classroom") || c.includes("classroom")) {
     speak("Opening Google Classroom, sir.");
     openClassroom();
   }
@@ -497,7 +574,7 @@ function processCommand(command) {
       }));
   }
 
-  else if (c.includes("hello") || c.includes("hi")) {
+  else if (c.includes("hello") || c === "hi" || c.startsWith("hi jarvis")) {
     speak("Hello, sir. How can I assist you today?");
   }
 
@@ -505,6 +582,20 @@ function processCommand(command) {
     speak("I have received your command, sir. My advanced AI connection is not configured yet.");
   }
 }
+
+// Request microphone access when the page opens. The browser will still
+// show its normal permission prompt; it cannot be bypassed by a website.
+async function initializeVoiceSystem() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    document.getElementById("micStatus").textContent =
+      "Microphone access requires a supported browser and HTTPS.";
+    return;
+  }
+
+  await enableClap();
+}
+
+window.addEventListener("DOMContentLoaded", initializeVoiceSystem);
 
 // ----------------------------------
 // STUDY TIME CALCULATOR
