@@ -395,7 +395,7 @@ function startListening(fromSpeakButton = true) {
         const command = event.results[i][0].transcript.trim();
         if (!command) continue;
         const lower = command.toLowerCase();
-        const wakeMatch = lower.match(/(?:hello|hey)\s+jarvis(?:[\s,]+(.*))?/i);
+        const wakeMatch = lower.match(/(?:hello|helo|hell[o0]?|hey|hay|hi|hai|help|hellp)?[\s,]*jarvis(?:[\s,]+(.*))?/i);
 
         if (!activated && wakeMatch) {
           activated = true;
@@ -539,19 +539,28 @@ async function enableClap() {
 
       analyser.getByteTimeDomainData(data);
       let sum = 0;
-
+      let peak = 0;
       for (let i = 0; i < data.length; i++) {
-        const sample = (data[i] - 128) / 128;
+        const sample = Math.abs((data[i] - 128) / 128);
         sum += sample * sample;
+        if (sample > peak) peak = sample;
       }
 
       const rms = Math.sqrt(sum / data.length);
+      const crest = peak / Math.max(rms, 0.001);
       const now = Date.now();
 
-      if (rms > 0.16 && now - lastClap > 250) {
+      // Detect short, sharp clap transients rather than requiring a very high average volume.
+      const isClap = peak > 0.25 && rms > 0.045 && crest > 2.0;
+      if (isClap && now - lastClap > 220) {
         lastClap = now;
         clapTimes.push(now);
-        clapTimes = clapTimes.filter(time => now - time < 900);
+        clapTimes = clapTimes.filter(time => now - time < 1400);
+
+        if (clapTimes.length === 1) {
+          document.getElementById("wakeText").textContent = "First clap detected — clap once more!";
+          document.getElementById("micStatus").textContent = "Hands-free active — 1 of 2 claps detected.";
+        }
 
         if (clapTimes.length >= 2) {
           clapTimes = [];
