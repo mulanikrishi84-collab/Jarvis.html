@@ -235,6 +235,7 @@ input:focus, textarea:focus {
   </div>
 
   <p class="small" id="micStatus">Microphone: Not activated</p>
+  <p class="small" id="voiceDebug">Voice diagnostics: waiting for microphone startup.</p>
 </section>
 
 <section class="grid">
@@ -380,10 +381,12 @@ function startListening(fromSpeakButton = true) {
     recognition = new SpeechRecognition();
     recognition.lang = "en-IN";
     recognition.continuous = true;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
 
     recognition.onstart = () => {
       listening = true;
+      const debug = document.getElementById("voiceDebug");
+      if (debug) debug.textContent = "Speech service connected. Waiting for speech...";
       document.getElementById("status").textContent = activated ? "AWAKE" : "LISTENING";
       status.textContent = "Microphone: LISTENING — say 'Hello JARVIS' or 'Hey JARVIS'.";
       document.getElementById("wakeText").textContent = "Listening for 'Hello JARVIS'...";
@@ -391,8 +394,11 @@ function startListening(fromSpeakButton = true) {
 
     recognition.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
+        const heard = event.results[i][0].transcript.trim();
+        const debug = document.getElementById("voiceDebug");
+        if (heard && debug) debug.textContent = (event.results[i].isFinal ? "Speech heard: " : "Hearing: ") + heard;
         if (!event.results[i].isFinal || speaking) continue;
-        const command = event.results[i][0].transcript.trim();
+        const command = heard;
         if (!command) continue;
         const lower = command.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
         // Accept common speech-to-text spellings of the wake word.
@@ -429,6 +435,8 @@ function startListening(fromSpeakButton = true) {
 
     recognition.onerror = (event) => {
       listening = false;
+      const debug = document.getElementById("voiceDebug");
+      if (debug) debug.textContent = "Speech recognition error: " + event.error;
       status.textContent = "Voice recognition error: " + event.error +
         (event.error === "network" ? " — check your internet connection." : "");
       if (event.error === "not-allowed" || event.error === "service-not-allowed" ||
@@ -529,11 +537,14 @@ async function enableClap() {
     source.connect(analyser);
 
     const data = new Uint8Array(analyser.fftSize);
+    let lastDiagnosticUpdate = 0;
     clapTimes = [];
     lastClap = 0;
 
     document.getElementById("micStatus").textContent =
       "HANDS-FREE ACTIVE - no more button clicks needed";
+    const debug = document.getElementById("voiceDebug");
+    if (debug) debug.textContent = "Clap microphone connected. Starting browser speech recognition...";
     document.getElementById("wakeText").textContent =
       "Clap twice or say Hey JARVIS. Then speak your task.";
     document.getElementById("status").textContent = "WAKE SYSTEM ACTIVE";
@@ -553,6 +564,11 @@ async function enableClap() {
       const rms = Math.sqrt(sum / data.length);
       const crest = peak / Math.max(rms, 0.001);
       const now = Date.now();
+      if (now - lastDiagnosticUpdate > 250) {
+        const debug = document.getElementById("voiceDebug");
+        if (debug) debug.textContent = "Microphone audio active — level " + rms.toFixed(3) + ", peak " + peak.toFixed(2) + ". Clap twice to test.";
+        lastDiagnosticUpdate = now;
+      }
 
       // Detect short, sharp clap transients rather than requiring a very high average volume.
       const isClap = peak > 0.16 && rms > 0.022 && crest > 1.7;
@@ -563,11 +579,15 @@ async function enableClap() {
 
         if (clapTimes.length === 1) {
           document.getElementById("wakeText").textContent = "FIRST CLAP HEARD — clap once more within 1.8 seconds.";
+          const debug = document.getElementById("voiceDebug");
+          if (debug) debug.textContent = "Clap 1 detected. Waiting for clap 2.";
           document.getElementById("micStatus").textContent = "Hands-free active — 1 of 2 claps detected.";
         }
 
         if (clapTimes.length >= 2) {
           clapTimes = [];
+          const debug = document.getElementById("voiceDebug");
+          if (debug) debug.textContent = "Double clap detected successfully.";
           activateJarvis("clap");
         }
       }
